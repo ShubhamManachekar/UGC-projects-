@@ -1,0 +1,8 @@
+# Instagram public profile. Strictness tuned to IG community guidelines.
+# Merged OVER _base_sfw (which it cannot relax).
+name: instagram
+extra_blocked_terms:
+  - lingerie shoot
+  - suggestive pose
+moderation_strictness: standard      # standard | strict
+max_hashtags: 30

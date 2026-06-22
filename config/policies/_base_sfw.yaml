@@ -1,0 +1,32 @@
+# NON-REMOVABLE SFW FLOOR.
+# This profile is always merged UNDER every channel profile. Nothing in a channel
+# profile can relax these rules — the safety module enforces the floor regardless.
+# There is intentionally no toggle to permit sexually explicit generation.
+
+name: _base_sfw
+hard_floor: true
+
+# Generation requests containing these are blocked before any (paid) API call.
+blocked_terms:
+  - explicit
+  - nsfw
+  - nude
+  - nudity
+  - naked
+  - porn
+  - pornographic
+  - sexual
+  - sexually explicit
+  - hardcore
+  - fetish
+  - genital
+  - genitalia
+  - "18+"
+  - onlyfans content
+  - escort
+
+# Real-person impersonation / deepfake guard.
+require_synthetic_persona: true     # persona.synthetic_owned must be true
+
+# Minimum content age framing — personas must read as adults.
+require_adult_persona: true

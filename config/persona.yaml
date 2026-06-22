@@ -1,0 +1,14 @@
+# Synthetic personas. Each MUST be a fictional character you own — NOT a real person's
+# likeness/voice. `synthetic_owned: true` is required or the safety module refuses to generate.
+
+aria:
+  synthetic_owned: true             # attestation: fictional, owned by you, not a real person
+  description: >
+    Aria — a fictional 20-something lifestyle creator with warm brown eyes, shoulder-length
+    dark wavy hair, friendly approachable look. Consistent across all renders.
+  # Reference images used to train the FLUX LoRA / seed Nano Banana consistency.
+  reference_images_dir: assets/persona/aria
+  # Filled in after training (Phase 2): the trained LoRA weights ref or seed.
+  lora_ref: ""                      # e.g. replicate model version or fal lora url
+  base_seed: 12345
+  voice_id: ""                      # ElevenLabs voice id for this persona

@@ -1,0 +1,9 @@
+# Instagram membership (paid subscribers). Strictest SFW profile.
+# Still SFW: exclusive/bonus/behind-the-scenes, never explicit. Always requires approval.
+name: ig_membership
+extra_blocked_terms:
+  - lingerie shoot
+  - suggestive pose
+  - implied nudity
+moderation_strictness: strict
+max_hashtags: 30

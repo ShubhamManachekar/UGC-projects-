@@ -1,0 +1,40 @@
+# Channel definitions. Each runs the same pipeline; only formatting + publish target differ.
+# `persona` must reference a registered synthetic persona (see persona.yaml). No real-person likeness.
+
+instagram:
+  display_name: "Instagram (public)"
+  persona: aria
+  niche: "lifestyle / dance / comedy reels"
+  tone: "playful, energetic, trend-aware"
+  policy_profile: instagram        # config/policies/instagram.yaml (+ _base_sfw floor)
+  formats: [reel, story]
+  aspect_ratio: "9:16"
+  max_duration_sec: 60
+  require_approval: false           # public IG may auto-advance through the gate
+  publisher: instagram_graph
+
+youtube_shorts:
+  display_name: "YouTube Shorts"
+  persona: aria
+  niche: "lifestyle / dance / comedy shorts"
+  tone: "playful, energetic, hook-first"
+  policy_profile: youtube
+  formats: [short]
+  aspect_ratio: "9:16"
+  max_duration_sec: 60
+  require_approval: false
+  publisher: youtube_data
+  # Extra fields Claude must emit for this channel:
+  needs_youtube_metadata: true      # title, description, tags, #Shorts
+
+ig_membership:
+  display_name: "Instagram membership (subscribers)"
+  persona: aria
+  niche: "exclusive / behind-the-scenes / bonus cuts"
+  tone: "intimate, personal, SFW"
+  policy_profile: ig_membership     # strictest SFW profile
+  formats: [reel, story]
+  aspect_ratio: "9:16"
+  max_duration_sec: 90
+  require_approval: true            # nothing publishes without explicit approval
+  publisher: export                 # no IG subscriber API -> export files + schedule

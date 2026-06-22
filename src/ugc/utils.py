@@ -1,0 +1,42 @@
+"""Shared helpers: HTTP download, polling, file naming."""
+from __future__ import annotations
+
+import time
+from pathlib import Path
+from typing import Callable
+
+import requests
+
+
+def download(url: str, dest: Path, timeout: int = 120) -> Path:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with requests.get(url, stream=True, timeout=timeout) as r:
+        r.raise_for_status()
+        with dest.open("wb") as fh:
+            for chunk in r.iter_content(chunk_size=1 << 16):
+                fh.write(chunk)
+    return dest
+
+
+def poll_until(
+    fn: Callable[[], dict],
+    *,
+    is_done: Callable[[dict], bool],
+    interval: float = 4.0,
+    timeout: float = 600.0,
+) -> dict:
+    """Poll a status function until done or timeout. Returns the final payload."""
+    deadline = time.time() + timeout
+    while True:
+        payload = fn()
+        if is_done(payload):
+            return payload
+        if time.time() > deadline:
+            raise TimeoutError("Polling timed out waiting for provider job to finish.")
+        time.sleep(interval)
+
+
+def item_dir(workspace: Path, item_id: str) -> Path:
+    d = workspace / item_id
+    d.mkdir(parents=True, exist_ok=True)
+    return d

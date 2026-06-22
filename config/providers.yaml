@@ -1,0 +1,31 @@
+# Which real provider implementation backs each capability slot.
+# Swap a value to switch providers; the key for the chosen provider must be in .env.
+
+trends:
+  # Combined provider queries all enabled sources and merges/ranks results.
+  sources: [google_trends, youtube]
+
+script:
+  provider: anthropic
+  model: claude-sonnet-4-6          # claude-opus-4-8 for premium quality
+  premium_model: claude-opus-4-8
+
+image:
+  provider: flux_replicate          # or: nano_banana
+  upscale: true
+  target_resolution: 2160           # 4K-class long edge
+
+lipsync:
+  provider: heygen                  # talking-avatar lip-sync
+
+motion:
+  provider: kling                   # or: runway, seedance, higgsfield, veo
+  default_clip_sec: 5
+
+tts:
+  provider: elevenlabs              # or: self-hosted (see docs)
+  voice_id: ""                      # set your persona voice id
+
+assembly:
+  captions: true                    # burn-in captions via faster-whisper
+  fps: 30

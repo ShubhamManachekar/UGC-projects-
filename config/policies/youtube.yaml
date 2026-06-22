@@ -1,0 +1,6 @@
+# YouTube Shorts profile. Tuned to YouTube advertiser-friendly / community guidelines.
+name: youtube
+extra_blocked_terms:
+  - clickbait shock
+moderation_strictness: standard
+max_hashtags: 15

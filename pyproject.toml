@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ugc-automation"
+version = "0.1.0"
+description = "SFW UGC content automation: trend finding, script writing, realistic persona video, and publishing for Instagram, YouTube Shorts, and Instagram membership."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+  "anthropic>=0.40",
+  "pydantic>=2.6",
+  "pyyaml>=6.0",
+  "python-dotenv>=1.0",
+  "requests>=2.31",
+  "typer>=0.12",
+  "rich>=13.7",
+  "pytrends>=4.9",
+  "google-api-python-client>=2.120",
+  "google-auth-oauthlib>=1.2",
+  "tenacity>=8.2",
+]
+
+[project.optional-dependencies]
+# Local transcription for burned-in captions (CPU works, GPU faster).
+captions = ["faster-whisper>=1.0"]
+dev = ["pytest>=8.0", "ruff>=0.4"]
+
+[project.scripts]
+ugc = "ugc.cli:app"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
