@@ -47,12 +47,18 @@ def doctor() -> None:
     keys = [
         "ANTHROPIC_API_KEY", "REPLICATE_API_TOKEN", "FAL_KEY", "GEMINI_API_KEY",
         "HEYGEN_API_KEY", "ELEVENLABS_API_KEY", "YOUTUBE_API_KEY",
-        "IG_ACCESS_TOKEN", "IG_BUSINESS_ACCOUNT_ID",
+        "IG_ACCESS_TOKEN", "IG_BUSINESS_ACCOUNT_ID", "OPENAI_API_KEY",
     ]
     table = Table("env var", "present")
     for k in keys:
         table.add_row(k, "[green]yes[/green]" if config.env(k) else "[red]no[/red]")
     console.print(table)
+    from .auth import status
+
+    signin = Table("service", "signed in with")
+    for name, how in status().items():
+        signin.add_row(name, how)
+    console.print(signin)
 
 
 @app.command()
@@ -195,6 +201,8 @@ def edit(
     transcribe: bool | None = typer.Option(None, help="Force (or disable) faster-whisper captions."),
     openfilm: bool = typer.Option(True, help="Also write an OpenFilm project to edit by hand."),
     font: str | None = typer.Option(None, help="Bold .ttf/.otf for titles and captions."),
+    sound: bool = typer.Option(False, help="Add whoosh/pop/ding effects on the beats (free)."),
+    broll: bool = typer.Option(False, help="Generate b-roll pictures first (ugc visuals)."),
 ) -> None:
     """Edit raw talking footage into a finished 1080x1920 video from a directed script."""
     from .direction.models import Template
@@ -204,8 +212,15 @@ def edit(
 
     ds = load_outline(script)
     style = Style(template=Template(template) if template else ds.template, grade=grade, lut=lut,
-                  music=music, font=font)
+                  music=music, font=font, sound_design=sound)
     dest = out or str(config.workspace() / f"edit_{store.new_id()}")
+    if broll:
+        from .visuals.broll import fill_broll
+
+        made = fill_broll(ds, Path(dest) / "broll")
+        ds = made.script
+        for b, _path, used in made.made:
+            console.print(f"b-roll beat {b}: {used}", markup=False)
     res = run_edit(footage, ds, dest, style=style, cut_silence=cut_silence, transcribe=transcribe,
                    openfilm=openfilm)
     for note in res.notes:
@@ -215,6 +230,61 @@ def edit(
         console.print(f"Video: {res.video}")
     if res.openfilm_dir:
         console.print(f"OpenFilm project: {res.openfilm_dir}  (npx -y openfilm@latest open <folder>)")
+
+
+@app.command()
+def visuals(
+    script: str,
+    out: str | None = typer.Option(None, help="Folder for the pictures (default: next to the script)."),
+    provider: str = typer.Option("auto", help="auto | gemini | openai | local (free)."),
+    clips: bool = typer.Option(False, help="Also animate each picture with Gemini Omni Flash (paid)."),
+    channel: str | None = typer.Option(None, help="Channel whose safety policy to apply."),
+) -> None:
+    """Make b-roll pictures for a directed script and save a copy that points at them."""
+    from .direction.writer import load_outline, save_script
+    from .visuals.broll import fill_broll
+
+    ds = load_outline(script)
+    policy = load_policy(config.channel(channel)["policy_profile"]) if channel else None
+    dest = Path(out) if out else Path(script).with_suffix("").parent / (Path(script).stem + "_broll")
+    res = fill_broll(ds, dest, policy=policy, provider=provider, clips=clips)
+    for b, path, used in res.made:
+        console.print(f"beat {b}: {used} -> {path}", markup=False)
+    for note in res.skipped:
+        console.print(note, style="yellow", markup=False)
+    saved = save_script(res.script, dest / "directed_script.json")
+    console.print(f"[green]Saved[/green] {saved}")
+
+
+@app.command()
+def crew(
+    channel: str,
+    brief: str = typer.Option(..., help="What the video is about, in your words."),
+    footage: str | None = typer.Option(None, help="Raw talking footage; without it the run stops at the script."),
+    style_ref: str | None = typer.Option(None, help="breakdown.json from analyze-reel to match."),
+    template: str | None = typer.Option(None, help="split_listicle | talking_head"),
+    grade: str = typer.Option("none", help="Colour grade for the first render."),
+    music: str | None = typer.Option(None, help="Background music, ducked under the voice."),
+    out: str | None = typer.Option(None, help="Output folder."),
+) -> None:
+    """Opus director + Sonnet crew: plan, write, blind-review, edit, inspect. Prints the cost."""
+    from .direction.models import ReelBreakdown
+    from .studio import produce
+
+    ref = (ReelBreakdown.model_validate_json(Path(style_ref).read_text(encoding="utf-8"))
+           if style_ref else None)
+    dest = out or str(config.workspace() / f"crew_{store.new_id()}")
+    report = produce(channel=channel, brief=brief, footage=footage, out_dir=dest, style_ref=ref,
+                     template=template, grade=grade, music=music)
+    console.print(f"Script approved: {report['script_approved']} after {len(report['rounds'])} round(s)",
+                  markup=False)
+    if "ship" in report:
+        console.print(f"Director verdict: {'ship' if report['ship'] else 'needs fixes'} "
+                      f"({report['frames_ok']}/{report['frames_checked']} frames clean)", markup=False)
+        for fix in report["verdict"].get("fixes", []):
+            console.print(f"  fix: {fix}", style="yellow", markup=False)
+    console.print(f"Cost of this run: ${report['usage']['cost_usd']:.2f}", markup=False)
+    console.print(f"[green]Report[/green] {dest}/crew_report.json")
 
 
 if __name__ == "__main__":

@@ -20,6 +20,9 @@ from .timeline import BeatSpan
 
 W, H = 1080, 1920
 PANEL_H = 960
+# Instagram and TikTok draw their own title bar over the top ~200px: keep key text below it.
+SAFE_TOP = 200
+BROLL_W, BROLL_H, BROLL_Y = 736, 414, 280   # 16:9, even sizes for the encoder
 BG = "0x0e0f13"
 ACCENT = "0xffd400"
 LABEL = "0xff5a4e"
@@ -48,6 +51,7 @@ class Style:
     fps: int = 30
     font: str | None = None         # path to a .ttf/.otf; found automatically when None
     target_lufs: float = -14.0
+    sound_design: bool = False      # synthesized whoosh/pop/ding on the beat starts (free)
 
 
 # ── fonts ─────────────────────────────────────────────────────────────────────
@@ -115,7 +119,16 @@ def _txt(work: Path, name: str, text: str) -> str:
 
 
 def _wrap(text: str, width: int) -> str:
-    return "\n".join(textwrap.wrap(text, width=width, break_long_words=False)) or text
+    """Wrap to at most `width` chars a line, with the lines balanced (no lone last word)."""
+    lines = textwrap.wrap(text, width=width, break_long_words=False)
+    if len(lines) > 1:
+        target = -(-len(text) // len(lines))            # ceil: even split over the same line count
+        for w in range(target, width + 1):
+            bal = textwrap.wrap(text, width=w, break_long_words=False)
+            if len(bal) == len(lines):
+                lines = bal
+                break
+    return "\n".join(lines) or text
 
 
 def _enable(a: float, b: float) -> str:
@@ -129,7 +142,7 @@ def _panel_filters(spans: list[BeatSpan], work: Path, template: Template) -> lis
     items = [s for s in spans if s.counter]
     if template == Template.SPLIT_LISTICLE:
         # Progress row: one square per list item, filled once the item starts.
-        x0, y0, size, gap = 270, 76, 34, 10
+        x0, y0, size, gap = 270, SAFE_TOP + 10, 34, 10
         for k, s in enumerate(items):
             x = x0 + k * (size + gap)
             f.append(f"drawbox=x={x}:y={y0}:w={size}:h={size}:color=white@0.35:t=3")
@@ -140,29 +153,29 @@ def _panel_filters(spans: list[BeatSpan], work: Path, template: Template) -> lis
         fade = f"alpha='min(1,(t-{s.start:.3f})/0.18)'"
         if template == Template.SPLIT_LISTICLE:
             if s.counter:
-                f.append(f"drawbox=x=60:y=66:w=180:h=56:color=white@1:t=fill:{en}")
+                f.append(f"drawbox=x=60:y={SAFE_TOP}:w=180:h=56:color=white@1:t=fill:{en}")
                 f.append(f"drawtext=fontfile={font}:textfile={_txt(work, f'c{s.index}.txt', s.counter)}:"
                          f"expansion=none:fontsize=38:fontcolor=0x111111:x=60+(180-text_w)/2:"
-                         f"y=66+(56-text_h)/2:{en}")
+                         f"y={SAFE_TOP}+(56-text_h)/2:{en}")
             has_broll = bool(_broll_kind(s.broll))
             if s.headline:
-                y = "700" if has_broll else "(960-text_h)/2-60"
+                y = "715" if has_broll else "(960-text_h)/2-60"
                 f.append(f"drawtext=fontfile={font}:textfile="
                          f"{_txt(work, f'h{s.index}.txt', _wrap(s.headline, 24 if has_broll else 16))}:expansion=none:"
                          f"fontsize={64 if has_broll else 92}:fontcolor=white:line_spacing=12:"
                          f"x=(w-text_w)/2:y={y}:{fade}:{en}")
             if s.label:
-                ly = "790" if has_broll else "600"
+                ly = "805" if has_broll else "600"
                 f.append(f"drawtext=fontfile={font}:textfile={_txt(work, f'l{s.index}.txt', s.label)}:"
                          f"expansion=none:fontsize=40:fontcolor={LABEL}:x=(w-text_w)/2:y={ly}:{fade}:{en}")
         elif s.headline:   # talking head: a boxed title near the top
             f.append(f"drawtext=fontfile={font}:textfile={_txt(work, f'h{s.index}.txt', _wrap(s.headline, 18))}:"
                      f"expansion=none:fontsize=76:fontcolor=white:line_spacing=10:box=1:"
-                     f"boxcolor=black@0.55:boxborderw=26:x=(w-text_w)/2:y=230:{fade}:{en}")
+                     f"boxcolor=black@0.55:boxborderw=26:x=(w-text_w)/2:y=300:{fade}:{en}")
             if s.counter:
                 f.append(f"drawtext=fontfile={font}:textfile={_txt(work, f'c{s.index}.txt', s.counter)}:"
                          f"expansion=none:fontsize=40:fontcolor=0x111111:box=1:boxcolor=white@1:"
-                         f"boxborderw=14:x=60:y=90:{en}")
+                         f"boxborderw=14:x=60:y={SAFE_TOP}:{en}")
     return f
 
 
@@ -244,10 +257,10 @@ def render_edit(
         if s.index not in broll_inputs:
             continue
         i = broll_inputs[s.index]
-        g.append(f"[{i}:v]fps={style.fps},scale=960:540:force_original_aspect_ratio=decrease,"
-                 f"pad=960:540:(ow-iw)/2:(oh-ih)/2:color={BG},setsar=1,"
+        g.append(f"[{i}:v]fps={style.fps},scale={BROLL_W}:{BROLL_H}:force_original_aspect_ratio=decrease,"
+                 f"pad={BROLL_W}:{BROLL_H}:(ow-iw)/2:(oh-ih)/2:color={BG},setsar=1,"
                  f"setpts=PTS-STARTPTS+{s.start:.3f}/TB[br{s.index}]")
-        g.append(f"[{cur}][br{s.index}]overlay=60:140:eof_action=pass:{_enable(s.start, s.end)}"
+        g.append(f"[{cur}][br{s.index}]overlay={(W - BROLL_W) // 2}:{BROLL_Y}:eof_action=pass:{_enable(s.start, s.end)}"
                  f"[o{s.index}]")
         cur = f"o{s.index}"
 

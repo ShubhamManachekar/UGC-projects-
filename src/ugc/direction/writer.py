@@ -52,12 +52,9 @@ def direct_script(
     revise: bool = True,
 ) -> tuple[DirectedScript, Review]:
     """Write a directed script with Claude, then review (and revise once if needed)."""
-    import anthropic
-
     if not (trend or brief):
         raise ValueError("Give a trend or a brief to write about.")
     template = Template(template)
-    api_key = config.require_env("ANTHROPIC_API_KEY")
     prov = config.providers().get("script", {})
     model = prov.get("premium_model" if premium else "model", "claude-sonnet-4-6")
     max_sec = int(channel_cfg.get("max_duration_sec", 60))
@@ -78,7 +75,9 @@ def direct_script(
     # Guardrail before spending tokens.
     check_generation_prompt(f"{brief} {trend.title if trend else ''} {user_prompt}", policy)
 
-    client = anthropic.Anthropic(api_key=api_key)
+    from ..auth import anthropic_client
+
+    client = anthropic_client()
     messages = [{"role": "user", "content": user_prompt}]
     script = _ask(client, model, messages, template)
     review = review_script(script, max_duration_sec=max_sec)

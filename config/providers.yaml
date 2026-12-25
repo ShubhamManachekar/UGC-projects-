@@ -34,3 +34,27 @@ tts:
 assembly:
   captions: true                    # burn-in captions via faster-whisper
   fps: 30
+
+# Multi-agent crew (`ugc crew`). Opus directs, Sonnet does the volume. Claude Opus 5.6 needs
+# 30-day data retention on your Anthropic org; under zero data retention use claude-opus-5-5.
+crew:
+  director_model: claude-opus-5-6
+  worker_model: claude-sonnet-5-6
+  director_effort: high
+  worker_effort: medium
+  blind_reviewers: 2        # up to 3 lenses: muted scroller, senior editor, skeptical creator
+  max_revisions: 2
+  fallbacks: default        # server-side refusal fallback; set to "" to turn off
+  prices:                   # USD per million tokens [input, output], used for the cost report
+    claude-opus-5-6: [4.0, 20.0]
+    claude-sonnet-5-6: [2.0, 10.0]
+
+# Generated pictures and clips (`ugc visuals`, `ugc edit --broll`). All paid except `local`.
+# auto = gemini if GEMINI_API_KEY or Google sign-in is set up, else openai if OPENAI_API_KEY,
+# else local (a free designed card). No free tier on either paid image API.
+visuals:
+  image_provider: auto      # auto | gemini | openai | local
+  gemini_image_model: gemini-nano-banana-2.1   # ~$0.034 per 1K image
+  openai_image_model: gpt-image-2.6-flare      # token priced, see README
+  openai_size: 1024x1536
+  style: "clean modern editorial illustration, bold shapes, high contrast, no text"

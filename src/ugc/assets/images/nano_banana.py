@@ -1,7 +1,8 @@
-"""Real Nano Banana (Google Gemini 2.5 Flash Image) persona stills.
+"""Real Nano Banana (Google Gemini image) persona stills.
 
 Uses reference images from persona.reference_images_dir to keep the character consistent
-(Nano Banana is strong at reference-based identity). Requires GEMINI_API_KEY.
+(Nano Banana is strong at reference-based identity). Needs GEMINI_API_KEY or Google sign-in.
+Model: config/providers.yaml -> visuals.gemini_image_model.
 """
 from __future__ import annotations
 
@@ -14,14 +15,17 @@ from ... import config
 from ...registry import register
 from .base import ImageProvider
 
-_MODEL = "gemini-2.5-flash-image"
 _ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
 
 @register("image", "nano_banana")
 class NanoBananaImage(ImageProvider):
     def generate(self, *, prompt, persona_cfg, out_path: Path, target_resolution: int = 2160):
-        api_key = config.require_env("GEMINI_API_KEY")
+        from ...auth import google_headers
+        from ...visuals.images import visuals_config
+
+        headers = google_headers()
+        model = visuals_config()["gemini_image_model"]
         full_prompt = (
             f"{persona_cfg.get('description', '').strip()} {prompt}. "
             "Photorealistic, vertical 9:16, SFW."
@@ -39,8 +43,8 @@ class NanoBananaImage(ImageProvider):
             )
 
         resp = requests.post(
-            _ENDPOINT.format(model=_MODEL),
-            params={"key": api_key},
+            _ENDPOINT.format(model=model),
+            headers=headers,
             json={"contents": [{"parts": parts}]},
             timeout=120,
         )

@@ -27,7 +27,9 @@ CRAFT_RULES = """Craft rules:
 3. Something visible changes at least every 3-4 seconds: new panel, punch-in, b-roll, counter.
 4. For a list: each item is its own beat (kind "item"), says "Number one/two/...", names the thing,
    and gives one concrete benefit. The editor shows a 01/05 counter from these beats.
-5. Open a loop early ("the last one is the best") and pay it off.
+5. Story loop: state the stakes, open one question early ("the last one is the best"), keep it
+   open, add one small turn the viewer didn't expect, re-hook mid-video before attention dips,
+   and pay the question off just before the call to action.
 6. End with ONE call to action (kind "cta"). If a comment keyword is used, the CTA says it,
    e.g. 'Comment "DIRECTOR" and I'll send you the list.'
 7. Spoken words are natural speech for TTS/lip-sync: short sentences, no emojis, no hashtags.

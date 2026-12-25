@@ -31,9 +31,9 @@ PANEL_PAGE = """<!doctype html>
 <style>
   html, body { margin: 0; width: 100%; height: 100%; background: __BG__; overflow: hidden;
                font-family: Inter, "Segoe UI", Arial, sans-serif; color: #fff; }
-  #counter { position: absolute; left: 60px; top: 66px; padding: 6px 22px; border-radius: 28px;
+  #counter { position: absolute; left: 60px; top: 200px; padding: 6px 22px; border-radius: 28px;
              background: #fff; color: #111; font-weight: 800; font-size: 38px; }
-  #squares { position: absolute; left: 270px; top: 76px; display: flex; gap: 10px; }
+  #squares { position: absolute; left: 270px; top: 210px; display: flex; gap: 10px; }
   #squares i { width: 28px; height: 28px; border: 3px solid rgba(255,255,255,.35); border-radius: 6px; }
   #squares i.on { background: __ACCENT__; border-color: __ACCENT__; }
   #headline { position: absolute; left: 60px; right: 60px; top: 50%; text-align: center;
@@ -117,13 +117,37 @@ def export_openfilm(
                      f'at="{at:.3f}" class="speaker" style="{box}"></video>')
         at += b - a
     panel_box = (f"left: 0px; top: 0px; width: {W}px; height: {PANEL_H}px" if split
-                 else f"left: 0px; top: 120px; width: {W}px; height: 560px")
+                 else f"left: 0px; top: 200px; width: {W}px; height: 560px")
 
-    tracks = [
-        '<section>\n  <track kind="captions" src="captions.vtt" srclang="en" label="Captions">\n</section>',
+    tracks = ['<section>\n  <track kind="captions" src="captions.vtt" srclang="en" label="Captions">\n</section>']
+    # B-roll pictures sit above the panel, in the same box as the render (split layout only).
+    from .render import BROLL_H, BROLL_W, BROLL_Y
+    stills = []
+    for s in spans:
+        bp = Path(s.broll) if s.broll else None
+        if split and bp and bp.is_file() and bp.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}:
+            dst = out_dir / "assets" / f"broll_{s.index + 1:02d}{bp.suffix.lower()}"
+            shutil.copy(bp, dst)
+            stills.append(f'  <img id="broll{s.index + 1}" src="assets/{dst.name}#t=0,{s.end - s.start:.3f}" '
+                          f'at="{s.start:.3f}" style="left: {(W - BROLL_W) // 2}px; top: {BROLL_Y}px; '
+                          f'width: {BROLL_W}px; height: {BROLL_H}px; object-fit: contain">')
+    if stills:
+        tracks.append("<section>\n" + "\n".join(stills) + "\n</section>")
+    tracks += [
         f'<section>\n  <iframe id="panel" src="scenes/panel.html" style="{panel_box}"></iframe>\n</section>',
         "<section>\n" + "\n".join(clips) + "\n</section>",
     ]
+    # Sound design: each effect is its own clip, starting on its beat.
+    fx = []
+    for s in spans:
+        sp = Path(s.sfx) if s.sfx else None
+        if sp and sp.is_file():
+            dst = out_dir / "assets" / sp.name
+            if not dst.exists():
+                shutil.copy(sp, dst)
+            fx.append(f'  <audio id="sfx{s.index + 1}" src="assets/{dst.name}" at="{s.start:.3f}" volume="0.8"></audio>')
+    if fx:
+        tracks.append("<section>\n" + "\n".join(fx) + "\n</section>")
     if music and Path(music).is_file():
         m = out_dir / "assets" / f"music{Path(music).suffix.lower()}"
         shutil.copy(music, m)

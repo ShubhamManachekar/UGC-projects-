@@ -79,6 +79,12 @@ def edit(
     if not words:
         words = [w for s in spans for w in s.words] or estimate_words(script.voiceover(), 0, duration)
         source = "estimated" if words else "none"
+    if style.sound_design:
+        from .sfx import design
+
+        cues = design(spans, script, work)
+        if cues:
+            notes.append("Sound design: " + ", ".join(f"{n} at {t:.1f}s" for t, n in cues))
 
     ass = None
     if captions and words:

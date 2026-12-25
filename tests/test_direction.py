@@ -109,7 +109,7 @@ def test_direct_script_revises_once_when_review_fails(monkeypatch):
             return _Reply(json.dumps(bad if len(calls) == 1 else good))
 
     fake = types.ModuleType("anthropic")
-    fake.Anthropic = lambda api_key: types.SimpleNamespace(messages=FakeMessages())
+    fake.Anthropic = lambda **_: types.SimpleNamespace(messages=FakeMessages())
     monkeypatch.setitem(sys.modules, "anthropic", fake)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
 
@@ -130,7 +130,7 @@ def test_direct_script_blocks_unsafe_brief_before_api(monkeypatch):
     from ugc.safety import SafetyError, load_policy
 
     fake = types.ModuleType("anthropic")
-    fake.Anthropic = lambda api_key: pytest.fail("API must not be called")
+    fake.Anthropic = lambda **_: pytest.fail("API must not be called")
     monkeypatch.setitem(sys.modules, "anthropic", fake)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
     with pytest.raises(SafetyError):

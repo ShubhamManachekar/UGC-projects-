@@ -78,7 +78,52 @@ Director mode in the pipeline: set `script.director: true` in `config/providers.
 `ugc run` saves a reviewed `directed_script.json` next to each item.
 
 Use reference reels you have the right to study; the breakdown measures structure, it doesn't
-copy anyone's footage or words.
+copy anyone's footage or words. What each of the ten reference reels taught, and where it landed
+in the code: [docs/reel-insights.md](docs/reel-insights.md).
+
+## Crew: Opus director, Sonnet workers, blind reviews and inspectors
+```bash
+ugc crew instagram --brief "3 quick fixes that keep people watching your reels" \
+    --footage raw.mp4 --style-ref ref_breakdown/breakdown.json --music bed.mp3
+```
+1. **Hook and flow planner** (Sonnet): three hooks with different formulas, a beat plan, the open question.
+2. **Director's brief** (Opus): picks and sharpens the hook, fixes the flow and length, notes for the writer.
+3. **Script writer** (Sonnet), then the free **rule review** and **blind reviewers** (Sonnet, 2-3
+   lenses: muted scroller, senior editor, skeptical creator). Reviewers see only the script, never
+   the brief or the director's notes, and score hook, clarity, pacing, retention, CTA and loops.
+4. **Director decision** (Opus): approve, or send back up to 2 times with concrete notes.
+5. **Edit** (free, local), then **measured checks** (size, black/frozen frames, LUFS, true peak,
+   clipping, dead air), the **visuals inspector** (contact sheet), one **frame inspector** per
+   beat, and the **director's verdict**. One automatic re-render if the director asks for a
+   different grade, music volume or template.
+
+Everything lands in `crew_report.json`, including tokens per model and the run's cost. Rough
+cost per video at list prices: **about $0.40-0.80** (≈ ₹35-70) with one script revision and one
+inspection; a run prints the exact figure. Models, effort and reviewer count are in
+`config/providers.yaml -> crew`. Claude Opus 5.6 needs 30-day data retention on your
+Anthropic org; under zero data retention set `director_model: claude-opus-5-5`.
+
+## Pictures, clips and sound
+- `ugc visuals script.json` (or `ugc edit --broll`) makes one b-roll picture per list beat.
+  Provider `auto`: Gemini if signed in, else OpenAI, else a free designed card drawn by ffmpeg.
+  Gemini images (`gemini-nano-banana-2.1`) ≈ $0.034 per 1K image; OpenAI GPT Image is token priced.
+  Neither has a free tier.
+- `ugc visuals --clips` animates each picture with **Gemini Omni Flash** (`gemini-omni-1.1-flash`,
+  ≈ $0.10/s at 720p). Google retired the Veo 3.1 previews on Oct 22, 2026. OpenAI shut down its
+  Sora video API on Sep 24, 2026, so there is no OpenAI clip option.
+- `ugc edit --sound` adds whoosh, pop, ding, impact or tick, synthesized by ffmpeg (free, no
+  licences), on each beat's start; a beat's `sfx` can name a sound, a file, or `none`.
+- Text and the counter stay below the top 200px, where Instagram and TikTok draw their own bar.
+
+## Signing in to each provider
+| Service | API key | Sign-in (OAuth) |
+|---|---|---|
+| Claude | `ANTHROPIC_API_KEY` | `ant auth login` (Claude Console). Claude.ai subscription logins are not allowed for third-party apps. |
+| Gemini | `GEMINI_API_KEY` | Google OAuth via Application Default Credentials (`pip install -e '.[google]'`, then `gcloud auth application-default login --client-id-file=client_secret.json --scopes=...`, see `.env.example`). |
+| OpenAI | `OPENAI_API_KEY` | None for the API. "Sign in with ChatGPT" covers Codex only. |
+
+`ugc doctor` shows which one each service is using. Keys go in `.env`, tokens stay in each
+tool's own store; nothing is written to the repo.
 
 ## Costs (≈ ₹85/US$1, indicative)
 Script <₹1 · FLUX image ₹0.25–3.4 · LoRA train ~₹130 one-time · ElevenLabs ~₹1,870/mo ·
