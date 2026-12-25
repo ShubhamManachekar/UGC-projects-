@@ -540,3 +540,30 @@ def test_overlay_is_keyed_on_its_own_background():
     green = MotionScene(renderer="manim", kind="counter", palette=MotionPalette(bg="#00ff00"))
     assert key_color(Layer(tool="manim", role="overlay", motion=green)) == "0x00ff00"
     assert key_color(Layer(tool="manim", role="overlay")) == "0x11131a"
+
+
+def test_snap_stays_inside_the_video():
+    starts = [0.5, 1.0, 1.5, 2.0]                      # five 0.5 s beats, 2.5 s in all
+    cuts = snap(starts, [i * 0.5 for i in range(20)], end=2.5)
+    assert cuts == sorted(cuts) and cuts[-1] < 2.5
+    assert all(b - a > 0 for a, b in zip([0.0, *cuts], [*cuts, 2.5], strict=True))
+    from ugc.direction.models import Beat
+    s = DirectedScript(title="t", beats=[Beat(vo="x", duration_sec=0.5) for _ in range(5)])
+    plan = plan_shots(s, status=NO_MOTION, beats=[i * 0.5 for i in range(20)])
+    assert plan.duration == pytest.approx(2.5)
+
+
+def test_fallback_scenes_invent_no_numbers():
+    from ugc.director.planner import convert_scene
+    from ugc.motion.models import MotionScene
+
+    stage = MotionScene(renderer="three", kind="stage", title="Light sells the shot")
+    m = convert_scene(stage, "manim")
+    assert m.kind == "steps" and m.values == [] and m.labels == ["Light sells the shot"]
+    bars = MotionScene(renderer="three", kind="bars", values=[2, 3, 5])
+    assert convert_scene(bars, "manim").kind == "bars"
+    one = MotionScene(renderer="three", kind="debris", values=[40])
+    assert convert_scene(one, "manim").kind == "counter"
+    plan = plan_shots(demo(), status=READY | {"three": "no node"})
+    hook = plan.shots[0].base
+    assert hook.tool == "manim" and hook.motion.kind == "steps" and not hook.motion.values

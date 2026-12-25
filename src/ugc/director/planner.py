@@ -110,6 +110,30 @@ def wanted_tool(beat: Beat, footage: dict[str, str]) -> tuple[str, str]:
     return "card", "a short headline card keeps the list moving"
 
 
+# A scene of one renderer redrawn by the other: same kind where both have it, otherwise the
+# nearest kind that invents nothing (no counter without a number from the script).
+_SAME = {"bars": "bars"}
+
+
+def convert_scene(spec: MotionScene, tool: str, text: str = "") -> MotionScene:
+    """`spec` redrawn by `tool` ("three" or "manim") without making up a statistic."""
+    spec = spec.model_copy(update={"renderer": tool})
+    if spec.kind in spec.kinds():
+        return spec
+    if tool == "manim":
+        if spec.values and spec.kind in _SAME:
+            spec.kind = _SAME[spec.kind]
+        elif len(spec.values) == 1:
+            spec.kind = "counter"
+        else:
+            spec.kind = "steps"
+            spec.labels = spec.labels or [spec.title or text or " "]
+            spec.values = []
+    else:
+        spec.kind = "bars" if spec.values and len(spec.values) > 1 else "stage"
+    return spec
+
+
 def motion_for(tool: str, beat: Beat, width: int, height: int, length: float) -> MotionScene:
     if beat.motion:
         spec = beat.motion.model_copy()
@@ -125,9 +149,7 @@ def motion_for(tool: str, beat: Beat, width: int, height: int, length: float) ->
         kind = {BeatKind.PAYOFF: "bars", BeatKind.HOOK: "stage"}.get(beat.kind, "debris")
         spec = MotionScene(renderer="three", kind=kind, title=beat.on_screen,
                            subtitle=beat.label)
-    spec.renderer = tool  # type: ignore[assignment]
-    if spec.kind not in spec.kinds():
-        spec.kind = spec.kinds()[0]
+    spec = convert_scene(spec, tool, beat.on_screen or beat.vo)
     spec.width, spec.height, spec.duration_sec = width, height, round(length + 0.6, 2)
     return spec
 
@@ -198,7 +220,7 @@ def plan_shots(script: DirectedScript, *, footage: dict[str, str] | None = None,
         bpm, grid, how = beatsync.detect(music, bpm=bpm)
         notes.append(f"Beat grid from {how}: {len(grid)} beats at {bpm:.0f} BPM.")
     if grid:
-        starts = [0.0, *beatsync.snap(starts[1:], grid)]
+        starts = [0.0, *beatsync.snap(starts[1:], grid, end=total)]
 
     items = [i for i, b in enumerate(script.beats) if b.kind == BeatKind.ITEM]
     shots: list[PlannedShot] = []
@@ -271,11 +293,9 @@ def enforce(plan: ShotPlan, status: dict[str, str | None] | None = None) -> Shot
                 layer = layer.model_copy(update={"tool": tool})
                 if tool in ("three", "manim") and (layer.motion is None or
                                                    layer.motion.renderer != tool):
-                    spec = (layer.motion or MotionScene(renderer=tool, kind="counter"))
-                    spec = spec.model_copy(update={"renderer": tool})
-                    if spec.kind not in spec.kinds():
-                        spec.kind = spec.kinds()[0]
-                    layer = layer.model_copy(update={"motion": spec})
+                    spec = layer.motion or MotionScene(renderer=tool, kind="steps",
+                                                       labels=[layer.text or " "])
+                    layer = layer.model_copy(update={"motion": convert_scene(spec, tool, layer.text)})
             kept.append(layer)
         shot.layers = kept
         relabel(shot)

@@ -34,20 +34,31 @@ def detect(path: str | Path, *, bpm: float | None = None) -> tuple[float, list[f
 
 
 def snap(cuts: list[float], beats: list[float], *, tolerance: float = 0.35,
-         min_gap: float = 0.6) -> list[float]:
-    """Move each cut to the nearest beat within `tolerance`, keeping cuts in order and apart."""
+         min_gap: float = 0.6, end: float | None = None) -> list[float]:
+    """Move each cut to the nearest beat within `tolerance`, keeping cuts in order and apart.
+    With `end` (the video's length) every cut stays inside it, and the gap shrinks when short
+    shots need it, so snapping never makes a plan impossible."""
     if not beats:
         return list(cuts)
+    if end is not None:
+        min_gap = min(min_gap, end / (len(cuts) + 1))
     out: list[float] = []
-    for c in cuts:
+    for k, c in enumerate(cuts):
         prev = out[-1] if out else 0.0
+        latest = None if end is None else end - min_gap * (len(cuts) - k)
         i = bisect_left(beats, c)
         near = sorted((b for b in beats[max(0, i - 2): i + 2] if abs(b - c) <= tolerance),
                       key=lambda b: abs(b - c))
-        cand = next((b for b in near if b - prev >= min_gap - 1e-9), None)
+
+        def ok(b: float, prev: float = prev, latest: float | None = latest) -> bool:
+            return b - prev >= min_gap - 1e-9 and (latest is None or b <= latest + 1e-9)
+
+        cand = next((b for b in near if ok(b)), None)
         if cand is None:
-            nxt = [b for b in beats if b - prev >= min_gap - 1e-9]
-            cand = c if c - prev >= min_gap else (nxt[0] if nxt else prev + min_gap)
+            nxt = [b for b in beats if ok(b)]
+            cand = c if ok(c) else (nxt[0] if nxt else prev + min_gap)
+        if latest is not None:
+            cand = min(cand, latest)
         out.append(round(cand, 3))
     return out
 
