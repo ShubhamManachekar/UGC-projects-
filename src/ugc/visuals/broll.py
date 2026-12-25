@@ -11,6 +11,7 @@ from pathlib import Path
 from ..direction.models import Beat, BeatKind, DirectedScript
 from ..motion import render_motion
 from ..safety import check_generation_prompt
+from ..utils import existing_path
 from .clips import omni_clip
 from .images import ON_YOUR_PLAN, generate_image, pick_provider, visuals_config
 from .look import with_look
@@ -40,8 +41,9 @@ def fill_broll(script: DirectedScript, out_dir: str | Path, *, policy: dict | No
             continue
         if not beat.visual and not wants_broll(beat.kind):
             continue
-        if beat.broll and Path(beat.broll).is_file() and not overwrite:
-            res.skipped.append(f"beat {i + 1}: already has {Path(beat.broll).name}")
+        own = existing_path(beat.broll)
+        if own and own.is_file() and not overwrite:
+            res.skipped.append(f"beat {i + 1}: already has {own.name}")
             continue
         path, used = _make_visual(beat, i + 1, out, cfg=cfg, policy=policy, provider=used_provider,
                                   clips=clips, skipped=res.skipped)
