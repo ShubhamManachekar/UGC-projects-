@@ -5,12 +5,21 @@ screen, how it is shot and how long it runs. The editor turns one into a timelin
 """
 from __future__ import annotations
 
+import re
 from enum import Enum
 
 from pydantic import BaseModel, Field
 
 from ..models import Script
 from ..motion.models import MotionScene
+
+_STAT = re.compile(r"\d[\d,.]*\s*(%|x\b|k\b|m\b|lakh|crore)|[$₹€£]\s*\d|\d{2,}", re.IGNORECASE)
+
+
+def shows_number(text: str) -> bool:
+    """True when on-screen text states a figure (40%, ₹500, 1,240, 3x), not a small list count."""
+    return bool(_STAT.search(text or ""))
+
 
 # Average speaking pace for short-form voiceover (words per minute).
 DEFAULT_WPM = 155
@@ -46,6 +55,7 @@ class Beat(BaseModel):
     visual: str = ""                           # face | screen | slide | motion | photo | clip ("" = old)
     claim: str = ""                            # the statement this visual has to prove
     visual_proof: str = ""                     # what the viewer sees that proves it
+    source: str = ""                           # where a proof or number comes from, shown on screen
     duration_sec: float | None = None          # explicit length; otherwise estimated from vo
     motion: MotionScene | None = None          # for visual "motion": a scene drawn in code
 

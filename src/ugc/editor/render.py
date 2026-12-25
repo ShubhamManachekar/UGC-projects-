@@ -14,7 +14,7 @@ import textwrap
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..direction.models import Template
+from ..direction.models import Template, shows_number
 from . import media
 from .timeline import BeatSpan
 
@@ -52,6 +52,7 @@ class Style:
     font: str | None = None         # path to a .ttf/.otf; found automatically when None
     target_lufs: float = -14.0
     sound_design: bool = False      # synthesized whoosh/pop/ding on the beat starts (free)
+    progress_bar: bool = False      # a bar that fills over the video, with markers for promised beats
 
 
 # ── fonts ─────────────────────────────────────────────────────────────────────
@@ -289,7 +290,12 @@ def render_edit(
                  f"[o{s.index}]")
         cur = f"o{s.index}"
 
+    if style.progress_bar:
+        g.extend(_progress_graph(spans, duration, style.fps, cur))
+        cur = "pbar"
     post = _panel_filters(spans, work, style.template)
+    if style.progress_bar:
+        post.extend(_progress_labels(spans, duration, work))
     if ass is not None:
         if ass.resolve() != (work / "captions.ass").resolve():
             shutil.copy(ass, work / "captions.ass")
@@ -326,6 +332,47 @@ def render_edit(
              "-crf", "18", "-movflags", "+faststart", str(out.resolve())]
     _run_in(work, args)
     return out
+
+
+# ── progress bar (idea from reel 18): show where the video is and what is still to come ──
+
+BAR_X, BAR_W, BAR_Y, BAR_H = 120, W - 240, H - 350 - 60, 8
+TRACK = "0x3a3f4a"
+
+
+def progress_markers(spans: list[BeatSpan], duration: float) -> list[tuple[float, str]]:
+    """(time, label) for each promised beat: proof and payoff beats, and any beat with a number."""
+    out = []
+    for s in spans:
+        if s.kind in ("proof", "payoff") or shows_number(s.headline):
+            label = "NUMBER" if shows_number(s.headline) else s.kind.upper()
+            if 0 < s.start < duration:
+                out.append((s.start, label))
+    return out[-4:]                                   # a few promises, not a ruler
+
+
+def _progress_graph(spans: list[BeatSpan], duration: float, fps: int, cur: str) -> list[str]:
+    d = max(duration, 0.1)
+    g = [f"color=c={TRACK}:s={BAR_W}x{BAR_H}:r={fps}:d={d:.3f}[pbtrack]",
+         f"color=c={ACCENT}:s={BAR_W}x{BAR_H}:r={fps}:d={d:.3f}[pbfill]",
+         f"[pbtrack][pbfill]overlay=x='-w+w*t/{d:.3f}':y=0:eval=frame[pbbar]",
+         f"[{cur}][pbbar]overlay={BAR_X}:{BAR_Y}:shortest=1[pbar]"]
+    return g
+
+
+def _progress_labels(spans: list[BeatSpan], duration: float, work: Path) -> list[str]:
+    """A flag per promised beat: white with a "?" until the video reaches it, then filled in."""
+    f = []
+    font = "font.ttf"                                 # copied into the work folder by render()
+    for k, (t, label) in enumerate(progress_markers(spans, duration)):
+        x = BAR_X + int(BAR_W * t / max(duration, 0.1))
+        f.append(f"drawbox=x={x - 2}:y={BAR_Y - 34}:w=4:h={34 + BAR_H}:color=white@0.9:t=fill")
+        for suffix, color, enable in ((" ?", "white", f"lt(t,{t:.3f})"), ("", ACCENT, f"gte(t,{t:.3f})")):
+            name = _txt(work, f"pb{k}{'q' if suffix else 'd'}.txt", label + suffix)
+            f.append(f"drawtext=fontfile={font}:textfile={name}:expansion=none:fontsize=24:"
+                     f"fontcolor={color}:box=1:boxcolor={BG}@0.85:boxborderw=6:"
+                     f"x={x + 8}:y={BAR_Y - 34}:enable='{enable}'")
+    return f
 
 
 def _run_in(work: Path, args: list[str]) -> None:

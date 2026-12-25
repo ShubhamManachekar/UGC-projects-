@@ -82,6 +82,18 @@ RULES: list[Rule] = [
     Rule("Q30", "A look of its own", "judged", "style",
          "The director names the look before building; centred white type on a dark gradient is the "
          "default every tool makes, so a reel that looks like it gets a redesign."),
+    Rule("Q31", "Old topic, new angle", "judged", "script",
+         "Open on what the viewer believes and show it is wrong, then contrast belief with fact, give "
+         "the number and end on the proof. A boring topic becomes news when the first line is a reveal."),
+    Rule("Q32", "Proof names its source", "measured", "script",
+         "Every proof beat and every beat with a number on screen names its source (a study, a "
+         "page, a report), and the source is shown on screen."),
+    Rule("Q33", "Show the road ahead", "judged", "render",
+         "A progress bar or step counter shows how far along the video is and flags what is still "
+         "to come (the number, the proof); each flag fills in when the video delivers it."),
+    Rule("Q34", "Say what was rebuilt or written by AI", "judged", "render",
+         "When a page is rebuilt, a quote re-typeset or lines written by AI, a small on-screen note "
+         "says so, e.g. 'Quotes from irs.gov, page rebuilt'."),
 ]
 BY_ID = {r.id: r for r in RULES}
 
@@ -134,6 +146,7 @@ def rules_markdown() -> str:
             "Devanagari), Ootto's hook checklist (frame 0 moving, first word fast, no made-up numbers, "
             "sounds human), the code-built 3D reel (secondary motion, native vertical), "
             "the awesome-claude-video-skills bake-off (delivery checks, a look of its own), "
+            "the illusion-of-novelty reel (reveal, contrast, number, proof; sources; a progress bar), "
             "reels-factory's script gate (visual = proof, AI visuals rare) and Instagram's own interface (safe zones). See "
             "docs/reel-insights.md."), ""]
     return "\n".join(out)

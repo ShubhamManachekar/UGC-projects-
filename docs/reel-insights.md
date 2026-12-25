@@ -22,6 +22,7 @@ or copied, and no tool they mention is installed without a separate check (paid 
 | 15 | dramakadosa | A one-shot voxel lyric video in Hindi that loops |
 | 16 | uzaircreatives52 | A 3D motion graphic built entirely in code by Claude Opus 5.6 |
 | 17 | nextgenaihubs | A pointer to one GitHub list of agent video skills |
+| 18 | quinn.tests.ai | Making a boring topic addictive: the "illusion of novelty" in four steps |
 
 ## 1. Split-screen listicle (theamirafridi)
 **What it shows:** a top panel with the item name and a "02/09" counter, the speaker below,
@@ -194,6 +195,22 @@ and Q30 (a look of its own; the director names the look first and redesigns anyt
 the default). No skill from the list was installed: each would need its own licence check and a
 SkillSpector scan first.
 
+## 18. The illusion of novelty (quinn.tests.ai)
+**What it shows:** a 52-second explainer on making boring topics gripping. Novelty itself is the
+hook (it cites a 2006 brain-imaging study in the journal Neuron on novelty and dopamine), so an old
+topic is re-told in four steps: a **new reveal** ("the tax penalty that hurts most isn't for paying
+late"), a **contrast** between what people believe and what is true (drawn as a see-saw), the
+**number**, and the **proof** (the official page quoted on screen, with its address). Along the bottom a progress bar
+fills as the video plays, with flags for "NUMBER?" and "PROOF?" that turn into ticks when each is
+delivered, and a "STEPS 2/4" counter in the corner. Every claim carries a small source chip, and
+small notes say what was rebuilt ("Quotes from irs.gov, page rebuilt") or written by AI. One
+palette (dark green grid, mint accent), one recurring mascot, highlighted key words.
+**In the repo:** Q31 (old topic, new angle: reveal, contrast, number, proof; judged), Q32 (proof
+and numbers name their source; measured from the script's new `source` field, which the editor shows
+as "Source: ..." when a beat has no label), Q33 (show the road ahead; judged), Q34 (say what was
+rebuilt or AI-written; judged). New `ugc edit --progress`: a bar that fills over the video with
+flags for the number and proof beats, white with a "?" until the video reaches them.
+
 ## Two repositories studied (both MIT)
 **aslanzubairaev/reels-factory:** a desktop studio plus Claude Code agents that take an idea to a
 recorded reel: trend → script as JSON parts (90 s cap) validated by a script → backgrounds (HTML
@@ -227,3 +244,4 @@ if you want one installed, it gets scanned first.
 - Lyric music videos on the beat, own or free music only, Indian scripts supported (reels 12, 15).
 - Written quality rules checked by every agent and by code (reels 13, 14, 15, 16).
 - Script gate, visual = proof, hook checklist, AI-tell lint, caption zones, post files (two repos).
+- Reveal, contrast, number, proof; sourced claims; progress bar with flags (reel 18).

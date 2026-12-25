@@ -41,6 +41,9 @@ CRAFT_RULES = """Craft rules:
    or {"renderer": "three", "kind": "windows | debris | bars", ...} for 3D pieces. Give it a
    title, and values or labels from the brief only. Every visual other than face names its claim
    and visual_proof.
+10. A boring topic becomes news when the first line is a reveal: open on what the viewer believes,
+   show it is wrong, contrast belief with fact, give the number, end on the proof. Every proof
+   beat and every number on screen names its source (from the brief only).
 """
 
 SCHEMA = {
@@ -59,6 +62,7 @@ SCHEMA = {
             "visual": "optional: face | screen | slide | motion | photo | clip",
             "claim": "what this visual proves (needed unless visual is face)",
             "visual_proof": "what the viewer sees that proves it",
+            "source": "for a proof or a number: where it comes from, e.g. 'IRS.gov' or 'Neuron, 2006'",
             "motion": "only for visual motion: {renderer, kind, title, values, labels}",
         }
     ],
