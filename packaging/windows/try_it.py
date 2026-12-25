@@ -34,6 +34,8 @@ APP, HOME = BASE / "UGC studio ऐप", BASE / "मेरे वीडियो"
 OLD = Path(r"C:\ugc")
 HINDI = ("[3:33 की लोकल] हर रात तीन बजकर तैंतीस पर एक लोकल आती है।\n\nटाइमटेबल में वह ट्रेन है ही नहीं।\n\n"
          "अगले भाग के लिए फॉलो करो।")
+LONG = ("रात के तीन बजकर तैंतीस मिनट पर एक खाली रेलवे प्लेटफ़ॉर्म, गीला पत्थर, एक टिमटिमाती नीली बत्ती और धुंध में से आती हुई पुरानी "
+        "लोकल ट्रेन, जिसे कोई नहीं चला रहा; क्या खिड़की में कोई है? ") * 5
 results: list[tuple[bool, str, str]] = []
 
 
@@ -363,6 +365,23 @@ def _use_it() -> None:
         check("a video with a 3D scene and charts", job["state"] == "done" and not [n for t in view["takes"] for n in t["notes"] if "isn't ready" in n],
               job.get("error") or [n for t in view["takes"] for n in t["notes"]])
         check("it is a proper file too", look_at(APP, Path(view["takes"][0]["folder"]) / "final.mp4", "video-drawn")["size"] == "1080x1920")
+
+        # What a picture should show can run to a paragraph, in Hindi too. It was once taken for a file name.
+        for ending in ("", ".png"):
+            shots = [{"kind": kind, "vo": vo, "on_screen": on, "broll": LONG + ending, "visual_proof": LONG}
+                     for kind, vo, on in (("hook", "रात के तीन बजकर तैंतीस मिनट।", "3:33"), ("item", "प्लेटफ़ॉर्म खाली है।", "खाली प्लेटफ़ॉर्म"))]
+            for style in ("pictures", "split_listicle"):
+                name = f"a {len(LONG)}-letter Hindi picture description{' that ends like a file' if ending else ''}, {style}"
+                vid = page.ask("videos", "POST", {"brief": "रात की ट्रेन", "style": style})["id"]
+                view = page.ask(f"videos/{vid}/paste", "POST", {"text": json.dumps({"title": "रात की ट्रेन", "beats": shots}, ensure_ascii=False)})
+                kept = [b["broll"] for b in view["script"]["beats"]] == [LONG + ending] * 2
+                for shot in range(2):
+                    page.ask(f"videos/{vid}/shots/{shot}", "PATCH", {"tool": "card" if style == "pictures" else "slide"})
+                page.ask(f"videos/{vid}", "PATCH", {"shots_ok": True})
+                jobs = [("render", {"stand_in": True})] if style == "pictures" else [("pictures", {"provider": "local"}), ("render", {"stand_in": True})]
+                ended = [page.job(page.ask(f"videos/{vid}/run", "POST", {"step": step, "options": options})) for step, options in jobs]
+                check(name, kept and all(j["state"] == "done" for j in ended), [j.get("error") for j in ended if j.get("error")])
+            look_at(APP, Path(page.ask(f"videos/{vid}")["takes"][0]["folder"]) / "final.mp4", f"video-long{'-file' if ending else ''}")
 
         # Over your own clip, with music.
         clip, tune = OUT.parent / "मेरी क्लिप.mp4", OUT.parent / "my tune.wav"

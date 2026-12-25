@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ugc-automation"
-version = "0.1.0"
+version = "0.1.1"
 description = "SFW UGC content automation: trend finding, script writing, realistic persona video, and publishing for Instagram, YouTube Shorts, and Instagram membership."
 readme = "README.md"
 requires-python = ">=3.10"
