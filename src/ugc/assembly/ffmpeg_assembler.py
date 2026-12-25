@@ -19,8 +19,8 @@ def _ffmpeg() -> str:
     return exe
 
 
-def _run(args: list[str]) -> None:
-    subprocess.run([_ffmpeg(), "-y", *args], check=True, capture_output=True)
+def _run(args: list[str], cwd: Path | None = None) -> None:
+    subprocess.run([_ffmpeg(), "-y", *args], check=True, capture_output=True, cwd=cwd)
 
 
 def assemble(
@@ -74,12 +74,14 @@ def assemble(
         if srt:
             burned = work / "_captioned.mp4"
             style = "FontSize=14,Outline=1,Alignment=2,MarginV=80"
+            # Bare names + cwd: a Windows drive colon in a path breaks ffmpeg's filter parser.
             _run(
                 [
-                    "-i", str(with_audio),
-                    "-vf", f"subtitles={srt}:force_style='{style}'",
-                    "-c:a", "copy", str(burned),
-                ]
+                    "-i", with_audio.name,
+                    "-vf", f"subtitles={srt.name}:force_style='{style}'",
+                    "-c:a", "copy", burned.name,
+                ],
+                cwd=work,
             )
             final_src = burned
 
