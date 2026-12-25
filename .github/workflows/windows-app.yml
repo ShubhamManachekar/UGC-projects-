@@ -9,7 +9,6 @@ on:
     types: [opened, synchronize, reopened, labeled]
     paths: [".github/workflows/windows-app.yml", "packaging/windows/**", "src/**", "config/**", "examples/**", "pyproject.toml"]
   workflow_dispatch:
-  push: {branches: [feat/windows-0.2.0]}   # TEMPORARY
 permissions:
   contents: read
 concurrency:
@@ -98,17 +97,6 @@ jobs:
         run: >-
           python -X utf8 -u hand-over/try_it.py (Get-ChildItem hand-over/*-setup.exe).FullName results
           --before (Get-ChildItem hand-over/before/*-setup.exe).FullName $env:BLENDER
-      - name: TEMPORARY pictures in the log
-        if: always()
-        shell: pwsh
-        run: |
-          python -m pip install -q pillow
-          python -X utf8 -c "import base64,io,pathlib;from PIL import Image
-          for n in ('6-after-the-update.png','7-tools-with-blender.png','8-3d-shot.png','video-mascot.jpg','3d-look.jpg','3d-preview-sheet.jpg'):
-              p=pathlib.Path('results',n)
-              if p.is_file():
-                  im=Image.open(p).convert('RGB');im.thumbnail((1100,1100));b=io.BytesIO();im.save(b,'JPEG',quality=70)
-                  print('@@PIC',n,base64.b64encode(b.getvalue()).decode())"
       - uses: actions/upload-artifact@v5
         if: always()
         with:
