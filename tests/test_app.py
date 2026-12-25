@@ -47,6 +47,7 @@ def rows(**ready):
 
 @pytest.fixture
 def app(monkeypatch):
+    monkeypatch.setattr(auth, "has_google", lambda *_a, **_k: False)      # looking for real Google keys takes seconds
     monkeypatch.setattr(services, "fresh", lambda *_a, **_k: rows(ffmpeg=True))
     made = App()
     yield made
