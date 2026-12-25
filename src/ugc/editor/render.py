@@ -329,8 +329,4 @@ def render_edit(
 
 
 def _run_in(work: Path, args: list[str]) -> None:
-    proc = subprocess.run([media.need("ffmpeg"), "-hide_banner", "-y", *args],
-                          cwd=work, capture_output=True, text=True, check=False)
-    if proc.returncode != 0:
-        tail = "\n".join(proc.stderr.strip().splitlines()[-15:])
-        raise RuntimeError(f"ffmpeg failed:\n{tail}")
+    media.run_ffmpeg(args, cwd=work, tail_lines=15)

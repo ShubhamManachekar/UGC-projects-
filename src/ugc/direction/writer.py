@@ -17,6 +17,7 @@ import yaml
 from .. import config
 from ..models import Trend
 from ..safety import check_generation_prompt
+from ..utils import parse_json
 from . import prompts
 from .models import DirectedScript, ReelBreakdown, Template
 from .review import Review, review_script
@@ -106,12 +107,3 @@ def _ask(client, model: str, messages: list[dict], template: Template) -> Direct
     data.setdefault("template", template.value)
     return DirectedScript.model_validate(data)
 
-
-def parse_json(text: str) -> dict:
-    text = text.strip()
-    if text.startswith("```"):
-        text = text.strip("`")
-    start, end = text.find("{"), text.rfind("}")
-    if start == -1 or end == -1:
-        raise ValueError("Model reply held no JSON object.")
-    return json.loads(text[start : end + 1])

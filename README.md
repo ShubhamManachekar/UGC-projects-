@@ -154,6 +154,9 @@ Script <₹1 · FLUX image ₹0.25–3.4 · LoRA train ~₹130 one-time · Eleve
 HeyGen ~₹85/min · Kling 5s ₹30–77. Recommended managed stack ≈ **₹3,800–7,650/month** at ~30
 videos across the three channels. Providers bill in USD (forex/GST apply).
 
+## Code layout
+See `docs/architecture.md` for the two pipelines and what each package holds.
+
 ## Tests
 ```bash
 pytest      # config, SFW floor, store, director, editor (real ffmpeg renders) — no paid APIs hit

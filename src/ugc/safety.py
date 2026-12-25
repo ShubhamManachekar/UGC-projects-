@@ -10,7 +10,7 @@ publishing. Both raise SafetyError on violation.
 """
 from __future__ import annotations
 
-from functools import lru_cache
+from functools import cache
 from typing import Any
 
 from . import config
@@ -20,7 +20,7 @@ class SafetyError(Exception):
     """Raised when content/prompt violates the SFW policy."""
 
 
-@lru_cache(maxsize=None)
+@cache
 def _base_floor() -> dict[str, Any]:
     floor = config._load_yaml("config/policies/_base_sfw.yaml")
     if not floor.get("hard_floor"):
@@ -28,14 +28,14 @@ def _base_floor() -> dict[str, Any]:
     return floor
 
 
-@lru_cache(maxsize=None)
+@cache
 def load_policy(profile_name: str) -> dict[str, Any]:
     """Merge a named profile over the immutable base floor."""
     floor = _base_floor()
     profile = config._load_yaml(f"config/policies/{profile_name}.yaml")
 
-    blocked = set(t.lower() for t in floor.get("blocked_terms", []))
-    blocked |= set(t.lower() for t in profile.get("extra_blocked_terms", []))
+    blocked = {t.lower() for t in floor.get("blocked_terms", [])}
+    blocked |= {t.lower() for t in profile.get("extra_blocked_terms", [])}
 
     return {
         "name": profile.get("name", profile_name),
