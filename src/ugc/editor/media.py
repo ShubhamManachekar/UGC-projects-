@@ -137,3 +137,19 @@ def integrated_loudness(path: str | Path) -> float | None:
         return None
     proc = run_ffmpeg(["-i", str(path), "-af", "ebur128", "-vn", "-f", "null", "-"])
     return parse_lufs(proc.stderr)
+
+
+def match_loudness(path: str | Path, target: float = -14.0, *, tolerance: float = 0.5,
+                   peak_linear: float = 0.84) -> float | None:
+    """Second loudness pass: if the file is off target, re-gain the audio (video copied) with a
+    peak limiter at about -1.5 dBFS. Returns the loudness after the pass."""
+    path = Path(path)
+    lufs = integrated_loudness(path)
+    if lufs is None or abs(lufs - target) <= tolerance:
+        return lufs
+    tmp = path.with_name(path.stem + "_lufs" + path.suffix)
+    run_ffmpeg(["-y", "-i", str(path), "-c:v", "copy", "-af",
+                f"volume={target - lufs:.2f}dB,alimiter=limit={peak_linear}:level=false",
+                "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(tmp)])
+    tmp.replace(path)
+    return integrated_loudness(path)

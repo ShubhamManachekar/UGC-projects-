@@ -1,4 +1,4 @@
-# What the ten reference reels teach, and what this repo takes from them
+# What the reference reels teach, and what this repo takes from them
 
 Studied signed out on 25 Dec 2026. Reels are reference material only: nothing was downloaded
 or copied, and no tool they mention is installed without a separate check (paid tools need a yes).
@@ -15,6 +15,11 @@ or copied, and no tool they mention is installed without a separate check (paid 
 | 8 | many.talks.biz | The story loop that keeps viewers watching |
 | 9 | theharshchouksey | Paper pop-up world: image pairs animated with first/last frame |
 | 10 | tiarnan.ai | "5 tools" for 3D animation with Claude and Blender (only partly seen) |
+| 11 | skaleout | Animated videos drawn in code by Claude, in any style, from your own references |
+| 12 | ai.withphil | A kinetic lyric music video built by Claude agents, every word on the beat |
+| 13 | in.motion_harsh | Plain Claude versus Claude with one skill: a slide deck against a finished reel |
+| 14 | mihail_artificial | "Reels Factory": 12 Claude agents cutting an edit on a code timeline |
+| 15 | dramakadosa | A one-shot voxel lyric video in Hindi that loops |
 
 ## 1. Split-screen listicle (theamirafridi)
 **What it shows:** a top panel with the item name and a "02/09" counter, the speaker below,
@@ -107,6 +112,61 @@ back to a free designed card.
 of them and the part I saw didn't either, so nothing was taken from it.
 **In the repo:** nothing yet. Reel 3's Blender director covers the same ground if you want 3D later.
 
+## 11. Code-drawn animation from your references (skaleout)
+**What it shows:** find a style you love (a koi pond in watercolour, a whale in ukiyo-e), save 3
+references, open Claude Code on Opus with high effort, load them with the skill, and ask "animate a
+whale in this style". The skill does shots, sound and frame checks and exports an MP4.
+**Why it works:** references pin the look, so the model copies a style rather than inventing one.
+**In the repo:** the reference-first flow is already how `analyze-reel` and `--style-ref` work for
+pacing; the crew's inspectors do the frame checks. Planned: a `--style-refs` folder of pictures sent
+to the director and the image providers.
+
+## 12. Kinetic lyric music video (ai.withphil)
+**What it shows:** 30 seconds, every word lands on the beat, the camera never stops moving (fisheye
+grid, a spinning 3D cylinder of words, a pen that writes live, a title that bursts into shapes). A
+team of agents built scenes in parallel and an "art director" agent critiqued each one. The song is a
+commercial track.
+**In the repo:** `ugc lyric-video`: beats are found in the track, one word pops in per beat over a
+drifting, rotating grid that pulses on the beat, each lyric line gets its own colour scene. It only
+takes music you own or free-licensed music (CC0, public domain, CC BY / BY-SA with a credit that is
+burned in and printed for the caption). A commercial song like the one in the reel is refused.
+**For the agent:** the measured quality rules (cuts on the beat, contrast, loudness) run on every
+lyric video, like an art director that never gets tired.
+
+## 13. Claude versus Claude with a skill (in.motion_harsh)
+**What it shows:** the same ask, "make me a reel about why a matchstick catches fire": plain Claude
+gives flat explainer slides; Claude with one skill gives a cinematic macro reel with script, voice,
+3D, captions and music, "a reel people finish".
+**Why it works:** the gap between a slide and a reel is the production checklist, not the facts.
+**In the repo:** that checklist is the crew plus the quality rules: script (writer and reviewers),
+voice and captions (editor), pictures and clips (Gemini/OpenAI), music and sound (editor), checked
+against `docs/quality-rules.md`.
+
+## 14. Reels Factory (mihail_artificial)
+**Is it OpenFilm?** No. The screen shows "reels factory studio", with scenes written as React code
+(`reel.tsx`, `useBeat(128.6)`, `<CutIn>`, `<Sound cues>`), which is not OpenFilm's `film.html`
+format. Same idea though: an edit written as code, on a timeline, by agents.
+**What makes it look expensive:** cut on the beat at 128.6 BPM, 17 scenes in about 39 seconds (a
+new scene every 2.3 seconds), one locked palette (one green on paper), a small italic serif paired
+with one huge bold word, a cut-out subject on a textured background, named easing curves on every
+move, and a sound cue (pop, hit, whoosh, tick, riser, drop) on every change. Agents split the work by
+lane: scenes, type, motion, voice, colour, cut-out, cuts, sound, camera, rhythm, review.
+**Not taken:** the edit uses a real film star's photo as its subject. The repo's rules forbid a real
+person's likeness without permission (Q18).
+**In the repo:** these became the written quality rules in `docs/quality-rules.md` (Q5-Q13), which the
+writer, director, blind reviewers and inspectors all receive and which code measures on every run.
+
+## 15. One-shot voxel lyric loop (dramakadosa)
+**What it shows:** a Blender voxel world at sunset, one continuous camera move, the Hindi lyrics
+built from blocks in Devanagari inside the scene, a small story (she is leaving, he ties the sun with
+a kite string), and an ending that flows back into the start so it replays. The song is a classic
+commercial track.
+**Why it works:** one unbroken shot feels crafted, the loop earns replays, and lyrics in the song's own
+script feel native to its audience.
+**In the repo:** lyric videos now pick a font that can draw the lyrics' script (Devanagari, Gujarati,
+Bengali, Gurmukhi, Tamil, Telugu, Arabic/Urdu), and two quality rules were added: Q19 (loops
+cleanly) and Q20 (the audience's own language and script). Commercial songs stay refused.
+
 ## Summary of what changed in the project
 - Formats: split listicle and talking head (reel 1).
 - Reference breakdown and style matching (reels 2, 6).
@@ -114,3 +174,5 @@ of them and the part I saw didn't either, so nothing was taken from it.
 - Audio checks now, sound design next (reels 4, 5).
 - Story loop rules and a loops score (reel 8).
 - Paid picture and clip providers with a free fallback (reel 9).
+- Lyric music videos on the beat, own or free music only, Indian scripts supported (reels 12, 15).
+- Written quality rules checked by every agent and by code (reels 13, 14, 15).

@@ -24,6 +24,7 @@ class EditResult:
     spans: list[BeatSpan]
     captions_source: str                  # "transcript" | "estimated" | "none"
     notes: list[str] = field(default_factory=list)
+    quality: object | None = None         # ugc.quality.QualityReport for the measured rules
 
 
 def edit(
@@ -95,12 +96,36 @@ def edit(
     video = None
     if render:
         video = render_edit(Path(speaker), spans, ass, out / "final.mp4", work, style)
+        if media.probe(video).has_audio:
+            media.match_loudness(video, style.target_lufs)
     film_dir = None
     if openfilm:
         film_dir = out / "openfilm"
         export_openfilm(out_dir=film_dir, footage=footage, keep=keep, spans=spans, words=words,
                         script=script, template=style.template, music=style.music)
+    quality = _quality(script, spans, duration, style, video)
+    notes.append(quality.summary())
     if not keep_work:
         shutil.rmtree(work, ignore_errors=True)
     return EditResult(video=video, openfilm_dir=film_dir, duration=duration, spans=spans,
-                      captions_source=source, notes=notes)
+                      captions_source=source, notes=notes, quality=quality)
+
+
+def _quality(script, spans, duration, style, video):
+    """Measured house rules (docs/quality-rules.md) for this edit."""
+    from ..quality import Palette, check_render, check_script, check_style, check_timeline, report
+    from .render import ACCENT, BG, LABEL, SAFE_TOP
+
+    split = style.template == Template.SPLIT_LISTICLE
+    caption_y = PANEL_H - 80 if split else 1350
+    parts = [check_script(script),
+             check_timeline([s.start for s in spans], duration,
+                            sfx_at=[s.start for s in spans if s.sfx] if style.sound_design else None,
+                            caption_words=3, fps=style.fps),
+             check_style(Palette(BG, ["0xffffff"], [ACCENT, LABEL]), safe_top=SAFE_TOP,
+                         safe_bottom=1920 - (caption_y + 90))]
+    if video:
+        from ..studio.inspect import check_audio, check_frames
+
+        parts.append(check_render(check_frames(video), check_audio(video, target_lufs=style.target_lufs)))
+    return report(*parts)

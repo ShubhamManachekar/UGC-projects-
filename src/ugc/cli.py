@@ -287,5 +287,46 @@ def crew(
     console.print(f"[green]Report[/green] {dest}/crew_report.json")
 
 
+@app.command("lyric-video")
+def lyric_video(
+    audio: str,
+    lyrics: str = typer.Option(..., help="Lyrics file: plain lines (one word per beat) or LRC [mm:ss.xx]."),
+    license: str = typer.Option(..., help="own | cc0 | public-domain | cc-by | cc-by-sa (nothing else)."),
+    credit: str = typer.Option("", help="Credit line; required for CC BY / BY-SA music."),
+    title: str = typer.Option("", help="Title card shown before the first word."),
+    palette: str = typer.Option("neon", help="neon | rose | mono"),
+    bpm: float | None = typer.Option(None, help="Tempo if you know it; found from the track otherwise."),
+    start: float = typer.Option(0.0, help="Start this many seconds into the track."),
+    duration: float | None = typer.Option(None, help="Length in seconds (default: to the end)."),
+    out: str | None = typer.Option(None, help="Output .mp4 path."),
+) -> None:
+    """Kinetic lyric music video: words land on the beat over a moving grid. Free, local."""
+    from .editor.lyric_video import render_lyric_video
+
+    dest = out or str(config.workspace() / f"lyric_{store.new_id()}.mp4")
+    res = render_lyric_video(audio, Path(lyrics).read_text(encoding="utf-8"), dest, license=license,
+                             credit=credit, title=title, palette=palette, bpm=bpm, start=start,
+                             duration=duration)
+    for note in res.notes:
+        console.print(note, markup=False)
+    if res.quality is not None:
+        for r in res.quality.failed:
+            console.print(f"{r.id} {r.title}: {r.detail}", style="yellow", markup=False)
+    if res.credit:
+        console.print(f"Put this in the caption too: Music: {res.credit}", style="yellow", markup=False)
+    console.print(f"[green]Video[/green] {res.video}")
+
+
+@app.command("quality-rules")
+def quality_rules() -> None:
+    """The house quality rules the director, reviewers and inspectors check against."""
+    from .quality import RULES
+
+    table = Table("id", "rule", "checked by", "passes when")
+    for r in RULES:
+        table.add_row(r.id, r.title, "code" if r.kind == "measured" else "model review", r.check)
+    console.print(table)
+
+
 if __name__ == "__main__":
     app()

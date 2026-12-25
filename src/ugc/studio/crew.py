@@ -19,6 +19,7 @@ from pathlib import Path
 
 from ..direction.models import DirectedScript, ReelBreakdown, Template
 from ..direction.review import Review, review_script
+from ..quality import QualityReport, check_render, check_script, check_timeline, report
 from ..safety import check_generation_prompt
 from . import roles
 from .inspect import AudioChecks, FrameChecks, check_audio, check_frames, contact_sheet, grab_frames
@@ -56,6 +57,7 @@ class InspectResult:
     frame_reports: list[roles.FrameReport]
     verdict: roles.DirectorVerdict
     sheet: Path
+    quality: QualityReport | None = None
 
 
 def _channel_context(channel_cfg: dict, persona_cfg: dict) -> str:
@@ -164,7 +166,13 @@ class Crew:
         with ThreadPoolExecutor(max_workers=4) as pool:
             frame_reports = list(pool.map(one, range(len(spans))))
 
-        measured = {"frames": frames.model_dump(), "audio": audio.model_dump()}
+        quality = report(check_script(script),
+                         check_timeline([s.start for s in spans], frames.duration,
+                                        sfx_at=[s.start for s in spans if s.sfx] or None,
+                                        caption_words=3, fps=frames.fps),
+                         check_render(frames, audio))
+        measured = {"frames": frames.model_dump(), "audio": audio.model_dump(),
+                    "quality_report": quality.summary()}
         verdict = self.llm.ask_json(
             roles.DirectorVerdict, role="director_verdict", tier="director",
             system=roles.DIRECTOR_VERDICT,
@@ -173,7 +181,7 @@ class Crew:
                      f"{json.dumps(measured, indent=1)}\n\nVisuals inspector:\n"
                      f"{visuals.model_dump_json(indent=1)}\n\nFrame inspectors:\n"
                      + "\n".join(r.model_dump_json() for r in frame_reports)}])
-        return InspectResult(frames, audio, visuals, frame_reports, verdict, sheet)
+        return InspectResult(frames, audio, visuals, frame_reports, verdict, sheet, quality)
 
 
 def produce(*, channel: str, brief: str, footage: str | Path | None, out_dir: str | Path,
@@ -221,6 +229,8 @@ def produce(*, channel: str, brief: str, footage: str | Path | None, out_dir: st
             "ship": ins.verdict.ship, "verdict": ins.verdict.model_dump(),
             "measured": {"frames": ins.frames.model_dump(), "audio": ins.audio.model_dump()},
             "visuals": ins.visuals.model_dump(),
+            "quality": {"score": ins.quality.score, "summary": ins.quality.summary(),
+                        "results": [r.model_dump() for r in ins.quality.results]} if ins.quality else None,
             "frames_ok": sum(r.matches_script and r.text_readable and not r.overlaps_or_cutoffs
                              for r in ins.frame_reports),
             "frames_checked": len(ins.frame_reports),

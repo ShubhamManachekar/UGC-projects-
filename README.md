@@ -115,6 +115,22 @@ Anthropic org; under zero data retention set `director_model: claude-opus-5-5`.
   licences), on each beat's start; a beat's `sfx` can name a sound, a file, or `none`.
 - Text and the counter stay below the top 200px, where Instagram and TikTok draw their own bar.
 
+## Lyric music videos
+```bash
+ugc lyric-video my_track.mp3 --lyrics examples/lyrics_on_the_beat.txt --license own --title "On the beat"
+ugc lyric-video cc_track.mp3 --lyrics song.lrc --license cc-by --credit "Song by Artist, CC BY 4.0, link"
+```
+Beats are found in the track (or pass `--bpm`); each word pops in on a beat over a moving grid that
+pulses with the music, and each lyric line gets its own colour. Lyrics are plain lines or LRC
+(`[mm:ss.xx] words`). Hindi and other Indian scripts get a font that can draw them. Only music you own,
+CC0, public domain or CC BY / BY-SA (with a credit) is accepted; anything else is refused.
+
+## Quality rules
+`docs/quality-rules.md` (also `ugc quality-rules`) lists 20 house rules. The writer, director, blind
+reviewers and inspectors get them in their prompts; code measures the measurable ones (hook length,
+scene pace, cuts on the beat, sound on cuts, palette and contrast, safe zones, caption size, picture,
+loudness, music licence) on every `ugc edit`, `ugc crew` and `ugc lyric-video` run and prints the score.
+
 ## Signing in to each provider
 | Service | API key | Sign-in (OAuth) |
 |---|---|---|

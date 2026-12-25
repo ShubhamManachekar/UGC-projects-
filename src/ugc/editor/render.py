@@ -76,6 +76,31 @@ def find_font(preferred: str | None = None) -> Path:
     raise RuntimeError("No bold font found. Pass font='path/to/font.ttf'.")
 
 
+# Scripts that Latin fonts like Inter don't cover, and the fontconfig language that finds one.
+_SCRIPTS = {
+    "hi": (0x0900, 0x097F),   # Devanagari: Hindi, Marathi
+    "bn": (0x0980, 0x09FF),   # Bengali
+    "gu": (0x0A80, 0x0AFF),   # Gujarati
+    "pa": (0x0A00, 0x0A7F),   # Gurmukhi
+    "ta": (0x0B80, 0x0BFF),   # Tamil
+    "te": (0x0C00, 0x0C7F),   # Telugu
+    "ar": (0x0600, 0x06FF),   # Arabic, Urdu
+}
+
+
+def font_for_text(text: str, preferred: str | None = None) -> Path:
+    """A bold font that can draw `text`: Inter for Latin, a matching font for Indian scripts."""
+    if preferred and Path(preferred).is_file():
+        return Path(preferred)
+    for lang, (lo, hi) in _SCRIPTS.items():
+        if any(lo <= ord(ch) <= hi for ch in text) and shutil.which("fc-match"):
+            out = subprocess.run(["fc-match", "-f", "%{file}", f":lang={lang}:bold"],
+                                 capture_output=True, text=True, check=False)
+            if out.returncode == 0 and Path(out.stdout.strip()).is_file():
+                return Path(out.stdout.strip())
+    return find_font(preferred)
+
+
 def font_family(path: Path) -> str:
     """Family name of a font file (for the caption style); 'Arial' when it can't be read."""
     if shutil.which("fc-scan"):

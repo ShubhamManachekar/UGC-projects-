@@ -9,6 +9,7 @@ from __future__ import annotations
 from pydantic import BaseModel, Field
 
 from ..direction.prompts import CRAFT_RULES
+from ..quality import rules_prompt
 
 # ── outputs ───────────────────────────────────────────────────────────────────
 
@@ -125,14 +126,14 @@ WRITER = (
     "You are the script writer on a short-form video crew. Follow the director's brief exactly. "
     "Write every beat with the exact spoken words (vo), a short on-screen headline, an optional "
     "small label, camera direction (shot) and what the panel or b-roll shows. Strictly SFW.\n"
-    + CRAFT_RULES
+    + CRAFT_RULES + "\n" + rules_prompt()
 )
 
 BLIND_REVIEWER = (
     "You are a blind reviewer. You see only a finished short-form script; you don't know who "
     "wrote it or what anyone intended. Review it as {lens}. Be specific and strict: score each "
     "dimension 0-10 (loops: is one question kept open until its payoff, with a re-hook mid-video?), say whether you would still be watching after 3 seconds, list what must be "
-    "fixed (concrete edits) and what would be nice."
+    "fixed (concrete edits) and what would be nice.\n" + rules_prompt()
 )
 REVIEW_LENSES = (
     "a viewer scrolling Reels with the sound off, deciding in 2 seconds whether to stay",
@@ -144,7 +145,8 @@ DIRECTOR_DECIDE = (
     "You are the creative director. You get the script, a free rule-based review and blind "
     "reviews from people who did not see your brief. Approve only if it is ready to shoot. "
     "Otherwise give the writer revision notes: concrete, at most 6, most important first. "
-    "Ignore reviewer suggestions that would hurt the brief."
+    "Ignore reviewer suggestions that would hurt the brief. Do not approve a script that breaks "
+    "a script rule below.\n" + rules_prompt()
 )
 
 VISUALS_INSPECTOR = (
@@ -153,13 +155,14 @@ VISUALS_INSPECTOR = (
     "full-frame talking head). Check: text legibility on a phone, overlaps, text cut off at edges "
     "or under platform UI (keep the top 200px and bottom 350px clear of key text), visual "
     "hierarchy, colour and contrast, and whether consecutive frames feel varied. Report issues "
-    "with where they are and a concrete fix."
+    "with where they are and a concrete fix, citing the rule id.\n" + rules_prompt(("judged",))
 )
 
 FRAME_INSPECTOR = (
     "You are a frame inspector. You see one frame from a vertical video and what that moment is "
     "supposed to show. Say whether the expected headline is visible and matches, whether all "
-    "text is readable on a phone, and whether anything overlaps or is cut off."
+    "text is readable on a phone, and whether anything overlaps or is cut off.\n"
+    + rules_prompt(("judged",))
 )
 
 DIRECTOR_VERDICT = (
@@ -167,7 +170,8 @@ DIRECTOR_VERDICT = (
     "measured frame and audio checks, the visuals inspector's report and the frame inspectors' "
     "reports. Decide whether it ships. List fixes a person must make, and set style_changes only "
     "when a re-render with a different grade, music volume or template would clearly fix a "
-    "reported problem; leave them null otherwise."
+    "reported problem; leave them null otherwise. Do not ship a cut that fails a measured rule "
+    "in the quality report unless you say why it is acceptable.\n" + rules_prompt()
 )
 
 
