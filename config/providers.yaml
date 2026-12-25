@@ -58,3 +58,5 @@ visuals:
   openai_image_model: gpt-image-2.6-flare      # token priced, see README
   openai_size: 1024x1536
   style: "clean modern editorial illustration, bold shapes, high contrast, no text"
+  look: ""                  # named lighting instead of "realistic": neon_night | golden_hour |
+                            # studio_product | paper_craft | documentary (see visuals/look.py)

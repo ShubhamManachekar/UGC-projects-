@@ -51,7 +51,9 @@ def generate_image(prompt: str, out: Path, *, provider: str = "auto", aspect: st
     cfg = cfg or visuals_config()
     used = pick_provider(provider if provider != "auto" else cfg["image_provider"])
     out.parent.mkdir(parents=True, exist_ok=True)
-    full = f"{prompt}. {cfg['style']}. SFW."
+    from .look import with_look
+
+    full = f"{with_look(prompt, cfg.get('look'))}. {cfg['style']}. SFW."
     if used == "gemini":
         return gemini_image(full, out, model=cfg["gemini_image_model"], aspect=aspect), used
     if used == "openai":

@@ -78,8 +78,10 @@ def fill_broll(script: DirectedScript, out_dir: str | Path, *, policy: dict | No
                                         title=subject, cfg=cfg)
         if (clips or beat.visual == "clip") and used != "local":
             from .clips import omni_clip
+            from .look import with_look
 
-            clip = omni_clip(f"Slow, smooth camera move. {subject}", out / f"broll_{i + 1:02d}.mp4",
+            clip = omni_clip(with_look(f"Slow, smooth camera move. {subject}", cfg.get("look")),
+                             out / f"broll_{i + 1:02d}.mp4",
                              first_frame=path, aspect="16:9")
             path, used = clip, "gemini_omni"
         beat.broll = str(Path(path).resolve())

@@ -44,6 +44,8 @@ CRAFT_RULES = """Craft rules:
 10. A boring topic becomes news when the first line is a reveal: open on what the viewer believes,
    show it is wrong, contrast belief with fact, give the number, end on the proof. Every proof
    beat and every number on screen names its source (from the brief only).
+11. Describe a picture by its techniques, never "realistic", "cinematic" or "high quality": say
+   what glows, what reflects, where the light comes from and what is in focus.
 """
 
 SCHEMA = {

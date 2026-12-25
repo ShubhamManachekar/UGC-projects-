@@ -68,6 +68,15 @@ def check_script(script) -> list[RuleResult]:
                       f"{len(needs)} sourced"))
     else:
         out.append(_r("Q32", None, "no proof or number beats"))
+    from ..visuals.look import vague_words
+
+    notes = [(i + 1, f"{b.broll} {b.visual_proof} {b.motion.title if b.motion else ''}")
+             for i, b in enumerate(script.beats)]
+    if any(t.strip() for _, t in notes):
+        vague = [f"beat {i}: {', '.join(vague_words(t))}" for i, t in notes if vague_words(t)]
+        out.append(_r("Q35", not vague, "; ".join(vague)))
+    else:
+        out.append(_r("Q35", None, "no b-roll notes"))
     return out
 
 
