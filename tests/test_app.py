@@ -202,6 +202,7 @@ def test_steps_read_the_keys_file_afresh(monkeypatch):
     monkeypatch.setenv("OTHER", "set by hand")
     env = jobs.child_env()
     assert "OPENAI_API_KEY" not in env and env["OTHER"] == "set by hand" and env["PYTHONUTF8"] == "1"
+    assert env["NO_GCE_CHECK"] == "true" and "NO_GCE_CHECK" not in jobs.os.environ      # the app, not the commands
 
 
 def test_the_windows_app_keeps_your_things_in_their_own_folder(tmp_path, monkeypatch):

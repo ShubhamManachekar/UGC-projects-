@@ -16,6 +16,7 @@ The installer isn't signed with a paid certificate, so Windows may show **Window
 Compare the file's SHA-256 with the one on the release page (`Get-FileHash <file>` in PowerShell). If
 they match, it is the file that was built here, and **More info**, then **Run anyway** opens it. If they
 don't, delete it. Leave Windows' protection switched on.
+A PC with **Smart App Control** on refuses unsigned apps outright, and there this installer can't be used.
 
 ## What is inside, and what isn't
 

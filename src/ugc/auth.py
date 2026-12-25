@@ -14,13 +14,7 @@ Tokens and keys live in .env or in each tool's own credential store, never in th
 """
 from __future__ import annotations
 
-import os
-
 from . import config
-
-# Without a sign-in, Google's library goes looking for a Google Cloud server around this one. That
-# takes about ten seconds each time and never finds one on a PC.
-os.environ.setdefault("NO_GCE_CHECK", "true")
 
 GOOGLE_SCOPES = (
     "https://www.googleapis.com/auth/cloud-platform",

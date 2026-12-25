@@ -45,6 +45,10 @@ def child_env() -> dict[str, str]:
         if env.get(name) == (value or ""):
             env.pop(name, None)
     env.update(PYTHONUTF8="1", PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
+    # Without a sign-in, Google's library goes looking for a Google Cloud server around this one.
+    # That takes about ten seconds each time and never finds one on a PC. Only the app says so:
+    # the commands can run on such a server.
+    env.setdefault("NO_GCE_CHECK", "true")
     return env
 
 
