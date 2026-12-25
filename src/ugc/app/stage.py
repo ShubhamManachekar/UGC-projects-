@@ -146,7 +146,7 @@ def describe(video: videos.Video, script_hash: str, plan: ShotPlan, i: int, pick
             return {}
         scene = overlay.stage.model_dump() if overlay else {}
         return {"kind": "guide", "on": bool(overlay), "scene": scene, "picked": _picked(pick),
-                "ready": cutout.available() is None}
+                "ready": any(cutout.available(c) is None for c in catalog.CHARACTERS)}
     out: dict[str, Any] = {"kind": "set", "scene": planned.base.stage.model_dump(), "picked": _picked(pick)}
     for what in WHAT:
         shot = shot_of(video, script_hash, plan, i, what)

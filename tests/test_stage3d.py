@@ -549,6 +549,9 @@ def test_a_mascot_without_pictures_is_left_out_not_a_failure(app, monkeypatch, t
     monkeypatch.setattr(blender, "available", lambda: "Blender is not installed.")
     cutout.add_pack(_pack(tmp_path / "p.zip", "happy"))        # Jugnu's, and only this feeling
     assert stage_app.catalogue(ready("mascot"))["guides"] == ["jugnu"]
+    assert TOOLS["mascot"].check() is None
+    monkeypatch.setitem(config.providers(), "stage3d", {"mascot": "mitti"})
+    assert TOOLS["mascot"].check() is None                     # Jugnu can still be picked for a shot
     status = ready("picture", "mascot", "card")
 
     def shown(**scene):

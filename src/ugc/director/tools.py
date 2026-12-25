@@ -49,9 +49,10 @@ def _blender() -> str | None:
 
 
 def _mascot() -> str | None:
-    from ..stage3d import cutout
+    from ..stage3d import catalog, cutout
 
-    return cutout.available()
+    # any mascot will do here; whether it is the one a shot asks for is checked with the shot
+    return None if any(cutout.available(c) is None for c in catalog.CHARACTERS) else cutout.available()
 
 
 def _gemini() -> str | None:
