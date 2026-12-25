@@ -109,7 +109,8 @@ def pictures(script: DirectedScript, *, provider: str, clips: bool, have: set[in
             continue
         if i in have and only is None:
             continue
-        if beat.visual in ("slide", "motion") or provider == "local":
+        drawn = beat.visual == "slide" or (beat.visual == "motion" and beat.motion is not None)
+        if drawn or provider == "local":
             free += 1
             continue
         if beat.broll and Path(beat.broll).is_file():

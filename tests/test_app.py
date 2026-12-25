@@ -218,6 +218,31 @@ def test_pictures_follow_their_shots(app):
     assert {i: p.name for i, p in videos.pictures(video).items()} == {1: "2.png"}
 
 
+def test_a_name_you_typed_stays(app):
+    view = video_with(app)
+    app.patch(view["id"], {"title": "My name for it"})
+    view["script"]["beats"][0]["vo"] = "Three free tools, tried for a week."
+    assert app.put_script(view["id"], {"script": view["script"], "order": [0, 1, 2, 3]})["title"] == "My name for it"
+    assert app.set_shot(view["id"], 1, {"tool": "slide"})["title"] == "My name for it"
+    other = app.create({"brief": "free tools"})
+    written = videos.script_from_text(WORDS, title="A better title")
+    assert videos.put_script(other["id"], written, order=[None] * 4).title == "A better title"
+
+
+def test_the_music_credit_goes_into_the_caption(app):
+    vid = video_with(app)["id"]
+    (videos.get(vid).dir / "uploads").mkdir()
+    (videos.get(vid).dir / "uploads" / "m.mp3").write_bytes(b"x")
+    credit = "Song by Artist, CC BY 4.0"
+    video = videos.update(vid, lambda v: (v.uploads.update(music="m.mp3"), setattr(v, "music_credit", credit)))
+    script, out = videos.load_script(video), video.take_dir(1)
+    worker._post_files(video, script, out)
+    assert credit in (out / "caption.txt").read_text(encoding="utf-8")
+    app.remove_upload(vid, "music")
+    worker._post_files(videos.get(vid), script.model_copy(update={"caption": "Hi"}), out)
+    assert credit not in (out / "caption.txt").read_text(encoding="utf-8")
+
+
 def test_a_video_id_cannot_leave_the_folder():
     for bad in ("..", "../x", "", "a/b", "_bin", "A" * 5):
         with pytest.raises(videos.NotFound):
@@ -289,6 +314,18 @@ def test_the_price_follows_what_would_be_made(app, monkeypatch):
     assert paid["paid"] and paid["high_usd"] == pytest.approx(2 * costs.GEMINI_IMAGE_USD)
     one = app.quote(vid, "pictures", {"provider": "gemini", "only": [1]})
     assert one["high_usd"] == pytest.approx(costs.GEMINI_IMAGE_USD)
+
+
+def test_an_animation_without_a_scene_is_not_called_free(app, monkeypatch):
+    """`fill_broll` sends such a shot to the picture service, so it has to be priced like one."""
+    monkeypatch.setattr(services, "fresh", lambda *_a, **_k: rows(ffmpeg=True, gemini=True))
+    view = video_with(app)
+    view["script"]["beats"][1].update(visual="motion", motion=None)
+    view["script"]["beats"][2].update(visual="slide")
+    app.put_script(view["id"], {"script": view["script"]})
+    assert app.quote(view["id"], "pictures", {"provider": "gemini"})["high_usd"] == pytest.approx(costs.GEMINI_IMAGE_USD)
+    app.set_shot(view["id"], 1, {"tool": "motion"})          # picked here, it gets a scene and is drawn on the PC
+    assert not app.quote(view["id"], "pictures", {"provider": "gemini"})["paid"]
 
 
 def test_blocked_steps_say_why(app):

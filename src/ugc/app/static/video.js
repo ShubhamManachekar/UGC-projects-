@@ -6,9 +6,11 @@ import { STEPS } from "./home.js";
 import { logBox } from "./tools.js";
 
 let cur = null;                         // the open video: {view, step, shot, script, order, take, refs...}
+const typed = new Map();                 // words not yet turned into shots, kept while you look at other screens
 const picks = { provider: "local", clips: false };
 
 export async function videoScreen(main, id, step) {
+  await flush();
   const view = await api(`videos/${id}`);
   const same = cur?.view.id === id;
   cur = { main, view, step: STEPS.some(([s]) => s === step) ? step : view.next, shot: same ? Math.min(cur.shot, Math.max(0, view.shots.length - 1)) : 0,
@@ -144,6 +146,7 @@ function trouble() {
 // ── running steps ─────────────────────────────────────────────────────────────
 
 async function run(step, options = {}, button) {
+  if (!(await flush())) return;
   const quote = await attempt(() => api(`videos/${vid()}/quote`, { method: "POST", body: { step, options } }), button);
   if (!quote) return;
   if (quote.blocked) {
@@ -282,7 +285,8 @@ function script() {
 function scriptStart() {
   const claude = isReady("claude");
   const off = !claude && "Claude isn't signed in yet.";
-  const own = h("textarea", { rows: 9, placeholder: "[3 FREE tools] Three free tools that replace your paid video apps.\n\nNumber one. OpenFilm. It edits the whole video for you.\n\nComment TOOLS and I'll send you the links." });
+  const id = vid();
+  const own = h("textarea", { rows: 9, oninput: () => { typed.set(id, own.value); }, placeholder: "[3 FREE tools] Three free tools that replace your paid video apps.\n\nNumber one. OpenFilm. It edits the whole video for you.\n\nComment TOOLS and I'll send you the links." }, typed.get(id) || "");
   const paid = (step, name, about) => {
     const price = h("span", { class: "price" });
     api(`videos/${vid()}/quote`, { method: "POST", body: { step, options: {} } }).then((q) => { price.textContent = q.text; }).catch(() => {});
@@ -298,7 +302,7 @@ function scriptStart() {
     h("section", { class: "block" }, h("h2", {}, "Write it yourself"),
       field("Your words, one paragraph for each shot", own, "Put on-screen words in [square brackets] at the start. A script that Claude gave you in a chat can be pasted here as it is."),
       h("div", { class: "row" },
-        h("button", { type: "button", class: "main", onclick: async (e) => { if (await attempt(() => api(`videos/${vid()}/paste`, { method: "POST", body: { text: own.value } }).then((view) => { cur.view = view; return true; }), e.currentTarget)) { copyScript(); render(); } } }, "Turn into shots", h("span", { class: "price" }, "Free")),
+        h("button", { type: "button", class: "main", onclick: async (e) => { if (await attempt(() => api(`videos/${vid()}/paste`, { method: "POST", body: { text: own.value } }).then((view) => { cur.view = view; typed.delete(id); return true; }), e.currentTarget)) { copyScript(); render(); } } }, "Turn into shots", h("span", { class: "price" }, "Free")),
         h("button", { type: "button", class: "quiet", onclick: async (e) => { e.currentTarget.disabled = true; if (await change("/blank", { method: "POST", body: {} })) { copyScript(); render(); } } }, "Start with empty shots"))),
     h("section", { class: "block" }, h("h2", {}, "Have Claude write it with a key"),
       off && h("p", { class: "aside" }, off, " ", h("a", { href: "#/tools" }, "See how in Tools")),
@@ -307,19 +311,39 @@ function scriptStart() {
   ];
 }
 
-let saving;
+let saving;                              // the timer for the next save
+let unsaved = false;
+let sending = Promise.resolve(true);     // saves go one after another, never side by side
+
 function saveSoon() {
   clearTimeout(saving);
-  const id = vid();
-  saving = setTimeout(() => { if (cur && vid() === id) saveScript(); }, 500);
+  unsaved = true;
+  saving = setTimeout(saveScript, 500);
 }
 
-async function saveScript() {
+function saveScript() {
   clearTimeout(saving);
-  const { order } = cur;
-  const view = await change("/script", { method: "PUT", body: { script: cur.script, order } });
-  if (!view) return false;
-  cur.order = cur.script.beats.map((_b, i) => i);
+  unsaved = false;
+  const at = cur;                        // you may open another screen before this is through
+  sending = sending.then(() => send(at));
+  return sending;
+}
+
+/** Everything typed so far is saved once this settles. Called before another screen opens or a step runs. */
+export const flush = () => (unsaved ? saveScript() : sending);
+
+async function send(at) {
+  if (!at?.script) return true;
+  const sent = at.order;
+  at.order = at.script.beats.map((_b, i) => i);          // moves made from here on count from what is being saved
+  const view = await attempt(() => api(`videos/${at.view.id}/script`, { method: "PUT", body: { script: at.script, order: sent } }));
+  if (!view) {
+    at.order = at.order.map((from) => (from === null ? null : sent[from]));
+    unsaved = true;
+    return false;
+  }
+  at.view = view;
+  if (at !== cur) return true;
   around();
   drawNotes();
   if (!job()) drawDock();

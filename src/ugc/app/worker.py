@@ -278,7 +278,6 @@ def _render_drawn(video: videos.Video) -> dict:
     from ..director.tools import tool_status
     from ..editor import find_font, font_family, media
     from ..editor.captions import estimate_words, write_ass
-    from ..editor.package import write_post_package
     from ..editor.timeline import BeatSpan
     from ..quality import (
         check_delivery,
@@ -336,8 +335,7 @@ def _render_drawn(video: videos.Video) -> dict:
                                                           caption_words=3 if s.captions else None, fps=drawn.fps),
                      check_plan(drawn), check_render(check_frames(final), check_audio(final)), check_opening(final),
                      check_delivery(final))
-    if script.caption or script.hashtags:
-        write_post_package(script, out)
+    _post_files(video, script, out)
     spans = [asdict(BeatSpan(index=x.beat if x.beat is not None else x.index, start=x.start, end=x.end)) for x in
              drawn.shots]
     videos.write_json(out / "result.json", {
@@ -349,6 +347,15 @@ def _render_drawn(video: videos.Video) -> dict:
     shutil.rmtree(work, ignore_errors=True)
     _add_take(video, script, n, stand_in=False, duration=drawn.duration, score=quality.score, music=music)
     return {"take": n, "score": quality.score}
+
+
+def _post_files(video: videos.Video, script: Any, out: Path) -> None:
+    """The caption files, with the credit line the music asks for."""
+    from ..editor.package import write_post_package
+
+    credit = video.music_credit if video.upload("music") else ""
+    if script.caption or script.hashtags or credit:
+        write_post_package(script, out, credit=credit)
 
 
 def _add_take(video: videos.Video, script: Any, n: int, *, stand_in: bool, duration: float, score: int | None,
@@ -438,6 +445,7 @@ def render(video: videos.Video, options: dict) -> dict:
                   _quality="Checking the quality rules"), bigger_captions(hindi):
         res = edit(footage, ready, out, style=style, cut_silence=s.cut_silence and not stand_in,
                    transcribe=None if not stand_in else False)
+    _post_files(video, ready, out)
     if stand_in:
         Path(footage).unlink(missing_ok=True)
     quality = res.quality

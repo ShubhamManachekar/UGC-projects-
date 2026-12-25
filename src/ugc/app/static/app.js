@@ -2,7 +2,7 @@
 import { announce, api, attempt, dialog, fill, h } from "./ui.js";
 import { home } from "./home.js";
 import { activity, tools } from "./tools.js";
-import { onJobs, videoScreen } from "./video.js";
+import { flush, onJobs, videoScreen } from "./video.js";
 
 export const state = { boot: null, services: [], jobs: [] };
 const main = document.getElementById("main");
@@ -10,6 +10,7 @@ let seen = new Map();
 let timer;
 
 async function route(moved = true) {
+  await flush();
   const [name = "", id, step] = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
   const nav = { "": "home", v: "home", tools: "tools", activity: "activity" }[name];
   for (const a of document.querySelectorAll("[data-nav]")) {
@@ -68,6 +69,7 @@ document.getElementById("quit").addEventListener("click", async () => {
   const yes = await dialog("Close the app?", h("p", {}, running ? "Something is still running and will be stopped. Your videos are saved." : "Your videos are saved. Open it again any time."),
     [{ text: "Close app", class: "main", result: true, focus: true }, { text: "Keep it open", class: "quiet" }]);
   if (!yes) return;
+  await flush();
   await attempt(() => api("close", { method: "POST", body: {} }));
   clearTimeout(timer);
   window.removeEventListener("hashchange", route);
@@ -78,6 +80,8 @@ async function begin() {
   state.boot = await api("boot");
   loadServices().then(() => { if (!main.contains(document.activeElement?.closest("textarea,input"))) refresh(); }).catch(() => {});
   window.addEventListener("hashchange", () => route());
+  // Closing or reloading the tab within half a second of typing: the save still goes out.
+  window.addEventListener("pagehide", () => { flush(); });
   await route(false);
   poll();
 }

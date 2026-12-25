@@ -220,6 +220,7 @@ def put_script(video_id: str, script: DirectedScript, order: list[int | None] | 
     """Save the script. `order` says which old shot each new one came from, so pictures
     and choices follow their shots when you move, add or delete one."""
     video = get(video_id)
+    before = read_json(video.script_path, {}) or {}
     save_script(script, video.script_path)
     if order is not None:
         with _lock:
@@ -232,7 +233,8 @@ def put_script(video_id: str, script: DirectedScript, order: list[int | None] | 
     def change(v: Video) -> None:
         if v.mode == "clip":
             v.template = script.template
-        if script.title.strip():
+        own_name = v.title not in (_name_from(v.brief)[:120], str(before.get("title", "")).strip()[:120])
+        if script.title.strip() and not own_name:           # a name you typed stays
             v.title = script.title.strip()[:120]
 
     return update(video_id, change)

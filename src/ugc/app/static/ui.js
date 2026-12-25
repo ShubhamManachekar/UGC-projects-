@@ -57,11 +57,13 @@ export class Problem extends Error {
 
 export async function api(path, { method = "GET", body, file } = {}) {
   let res;
+  const text = body && JSON.stringify(body);
   try {
     res = await fetch(`/api/${path}`, {
       method,
+      keepalive: Boolean(text) && text.length < 20000,     // a save outlives the tab (browsers allow 64 KB)
       headers: body ? { "Content-Type": "application/json" } : {},
-      body: file || (body ? JSON.stringify(body) : undefined),
+      body: file || text,
     });
   } catch {
     throw new Problem({ error: "The app isn't answering. If you closed it, open it again." }, 0);
