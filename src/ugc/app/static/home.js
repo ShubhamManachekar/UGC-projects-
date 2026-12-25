@@ -27,7 +27,7 @@ export async function home(main) {
   const start = h("section", { class: "start" },
     h("h1", {}, h("label", { for: "brief" }, "What's the next video about?")),
     brief,
-    h("p", { class: "hint" }, "English या हिन्दी, both work. One or two sentences are enough."),
+    h("p", { class: "hint" }, "Write in English or Hindi. One or two sentences are enough."),
     h("div", { class: "start-row" },
       choices("How it looks", "style", boot.styles, draft.style, (v) => { draft.style = v; }),
       h("div", { class: "start-go" },

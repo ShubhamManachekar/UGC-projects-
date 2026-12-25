@@ -26,3 +26,12 @@ def test_assemble_burns_captions_with_absolute_paths(tmp_path, monkeypatch):
     peak = media.run_ffmpeg(["-i", str(out), "-vf", "signalstats,metadata=print", "-an",
                              "-f", "null", "-"], tail_lines=1).stderr
     assert max(float(x.split("=")[1]) for x in peak.split() if "YMAX=" in x) > 100  # white text
+
+
+def test_hindi_words_get_the_shipped_font(monkeypatch):
+    from ugc.editor import fonts
+
+    monkeypatch.setattr(fonts, "_fc_match", lambda _pattern: None)      # as on Windows
+    assert fonts.HINDI_FONT.is_file()
+    assert fonts.font_for_text("3 बजे की लोकल") == fonts.HINDI_FONT
+    assert fonts.font_for_text("3 am train") == fonts.find_font()

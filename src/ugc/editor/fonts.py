@@ -46,13 +46,20 @@ _SCRIPTS = {
 }
 
 
+# Shipped with the app: Windows has no Hindi letters in its bold fonts, only inside a font collection.
+HINDI_FONT = Path(__file__).parents[1] / "app" / "static" / "fonts" / "AnekDevanagari-Bold.ttf"
+
+
 def font_for_text(text: str, preferred: str | None = None) -> Path:
     """A bold font that can draw `text`: Inter for Latin, a matching font for Indian scripts."""
     if preferred and Path(preferred).is_file():
         return Path(preferred)
     for lang, (lo, hi) in _SCRIPTS.items():
-        if any(lo <= ord(ch) <= hi for ch in text) and (match := _fc_match(f":lang={lang}:bold")):
-            return match
+        if any(lo <= ord(ch) <= hi for ch in text):
+            if lang == "hi":
+                return HINDI_FONT
+            if match := _fc_match(f":lang={lang}:bold"):
+                return match
     return find_font(preferred)
 
 

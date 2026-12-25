@@ -18,6 +18,7 @@ from typing import Any
 
 from .. import config
 from ..direction.models import ReelBreakdown
+from ..editor.fonts import HINDI_FONT
 from ..safety import load_policy
 from . import costs, videos
 from .plain import explain
@@ -553,9 +554,6 @@ def bigger_captions(on: bool):
         yield
     finally:
         editor.write_ass = write
-
-
-HINDI_FONT = Path(__file__).with_name("static") / "fonts" / "AnekDevanagari-Bold.ttf"
 
 
 def font_for(text: str) -> str | None:

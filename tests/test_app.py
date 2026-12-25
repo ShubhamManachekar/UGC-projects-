@@ -9,6 +9,7 @@ import sys
 import threading
 import time
 import types
+from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
@@ -433,6 +434,15 @@ def test_a_finished_job_keeps_its_steps_and_its_cost(app, monkeypatch):
     assert videos.get(vid).spent_usd == 0.5 and "hello" in app.jobs.log(jid)
 
 
+def test_the_cost_is_saved_before_the_job_is_done(app, monkeypatch):
+    pretend(monkeypatch, 'print(\'@@{"doing": "One", "spent_usd": 0.5}\')')
+    spent, end = [], jobs.Jobs._end
+    monkeypatch.setattr(jobs.Jobs, "_end", lambda self, job, *a, **kw: (
+        spent.append(videos.get(job["video"]).spent_usd), end(self, job, *a, **kw))[1])
+    finished(app, start(app)[1])
+    assert spent == [0.5]
+
+
 def test_a_failed_job_says_what_to_do(app, monkeypatch):
     pretend(monkeypatch, 'print(\'@@{"error": "RuntimeError: 429 rate limit"}\'); raise SystemExit(1)')
     job = finished(app, start(app)[1])
@@ -561,6 +571,13 @@ def test_hindi_gets_a_font_with_hindi_letters(monkeypatch):
     worker.use_font_for(HINDI)
     assert render.find_font() == worker.HINDI_FONT != before
     assert getattr(images, "find_font", render.find_font)() == worker.HINDI_FONT
+
+
+def test_the_interface_is_in_english():
+    static = Path(worker.__file__).with_name("static")
+    for page in [*static.glob("*.js"), *static.glob("*.html")]:
+        found = [c for c in page.read_text(encoding="utf-8") if "\u0590" <= c <= "\u0fff"]
+        assert not found, page.name
 
 
 # ── the command line ──────────────────────────────────────────────────────────

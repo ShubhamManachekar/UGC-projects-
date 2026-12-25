@@ -17,7 +17,7 @@ import requests
 
 from .. import auth, config
 from ..editor import media
-from ..editor.fonts import find_font
+from ..editor.fonts import font_for_text
 from .look import with_look
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -101,7 +101,7 @@ def local_card(text: str, out: Path, *, aspect: str = "16:9") -> Path:
     w, h = (960, 540) if aspect == "16:9" else (1080, 1920)
     out = out.with_suffix(".png")
     (out.parent / "_card.txt").write_text(_wrap(text, 18), encoding="utf-8")
-    shutil.copy(find_font(), out.parent / "_font.ttf")
+    shutil.copy(font_for_text(text), out.parent / "_font.ttf")
     # Bare names + cwd: a Windows drive colon in a path breaks ffmpeg's filter parser.
     media.run_ffmpeg([
         "-f", "lavfi", "-i",

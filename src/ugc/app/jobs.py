@@ -175,6 +175,14 @@ class Jobs:
                         job["result"] = event["result"]
                     error = event.get("error", error)
         code = proc.wait()
+        if job["spent_usd"]:                               # before "done", so a finished job's cost is always counted
+            def add(v: videos.Video) -> None:
+                v.spent_usd = round(v.spent_usd + job["spent_usd"], 4)
+
+            try:
+                videos.update(job["video"], add)
+            except (videos.NotFound, OSError):             # the job must still end; its own file keeps the cost
+                pass
         with self._lock:
             self._proc, self._current = None, ""
             if job["doing"] not in ("Starting", "Stopping") and code == 0:
@@ -185,14 +193,6 @@ class Jobs:
                 self._end(job, "done", doing="Done")
             else:
                 self._end(job, "failed", error=plain.explain(error or "\n".join(tail) or f"exit code {code}"))
-        if job["spent_usd"]:
-            def add(v: videos.Video) -> None:
-                v.spent_usd = round(v.spent_usd + job["spent_usd"], 4)
-
-            try:
-                videos.update(job["video"], add)
-            except videos.NotFound:
-                pass
 
     # ── keeping ───────────────────────────────────────────────────────────────
 
