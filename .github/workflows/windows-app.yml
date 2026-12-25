@@ -52,7 +52,8 @@ jobs:
           $app = "$env:RUNNER_TEMP\UGC studio"
           Start-Process (Get-ChildItem hand-over/*-setup.exe).FullName -Wait -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', "/DIR=`"$app`""
           $env:PYTHONPATH = "$pwd\src;$app\packages"
-          $env:PATH = "$app\tools\ffmpeg;$env:PATH"
+          $env:PATH = "$app\tools\ffmpeg;$app\tools\node;$env:PATH"
+          Copy-Item "$app\app\ugc\motion\js\node_modules" src\ugc\motion\js -Recurse
           $env:PYTHONUTF8 = "1"            # as the app sets it for what it starts; the tests' pretend tools are Python
           python -m pytest -q -p no:cacheprovider -rs --durations=8
 
