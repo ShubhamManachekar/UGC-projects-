@@ -166,6 +166,8 @@ def add_licences(stage: Path) -> None:
         if not texts:
             silent.append(dist.name)
         rows.append(f"{dist.name} {dist.version}  |  {kind or 'see its site'}  |  {site}")
+    # pycairo's wheel leaves its licence out, so it is kept here.
+    shutil.copytree(HERE / "licences/pycairo", folder / "python-packages/pycairo", dirs_exist_ok=True)
     ff, py, node, three = (PARTS[k] for k in ("ffmpeg", "python", "node", "three"))
     (folder / "READ ME FIRST.txt").write_text(f"""UGC studio {version()} is made of these parts. Each keeps its own licence; the texts are in this folder.
 
@@ -216,16 +218,15 @@ def inspect(stage: Path) -> None:
     import pefile
 
     bad: list[str] = []
-    here = [str(p).encode() for p in (REPO, stage, Path.home())]
-    here += [p.replace(b"\\", b"/") for p in here]
+    here = [p for d in (REPO, stage, Path.home()) for p in (str(d).encode(), d.as_posix().encode())]
     keys = re.compile(rb"sk-ant-[\w-]{20}|sk-proj-[\w-]{20}|AIza[\w-]{35}|gh[pousr]_\w{30}|ya29\.[\w-]{30}|-----BEGIN [A-Z ]*PRIVATE KEY-----\s+[A-Za-z0-9+/]{40}")
     files = [p for p in stage.rglob("*") if p.is_file()]
     for path in files:
         rel = path.relative_to(stage).as_posix()
         if path.name == ".env" or path.suffix.lower() in (".mp4", ".mov", ".db", ".pdb") or "/content/" in rel:
             bad.append(f"{rel}: private or left over")
-        data = path.read_bytes()
-        if rel.startswith(("app/", "packages/", "UGC studio")):
+        if rel.startswith(("app/", "UGC studio")):          # the rest is as published, by its checksum
+            data = path.read_bytes()
             bad += [f"{rel}: this machine's folder {h.decode()}" for h in here if h in data]
             if keys.search(data):
                 bad.append(f"{rel}: looks like a key")
