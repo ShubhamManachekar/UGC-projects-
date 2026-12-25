@@ -1,0 +1,101 @@
+# Builds the Windows app and uses the finished installer on fresh Windows machines.
+#
+# It never publishes anything. When it is started by hand, or the pull request has the label
+# "windows release", the tested installer goes into a draft release, which only people who can
+# change this project see. Publishing that draft is up to you.
+name: Windows app
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    paths: [".github/workflows/windows-app.yml", "packaging/windows/**", "src/**", "config/**", "examples/**", "pyproject.toml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-app-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+env:
+  # A test build travels between these jobs in the cache, because anyone can download an artifact.
+  BUILD: windows-app-${{ github.run_id }}
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.14"}
+      - name: Build the installer
+        run: python packaging/windows/build.py
+      - run: |
+          mkdir hand-over
+          copy dist\*.exe, dist\*.sha256, packaging\windows\try_it.py, packaging\windows\try-requirements.txt hand-over
+      - uses: actions/cache/save@v4
+        with: {path: hand-over, key: "${{ env.BUILD }}"}
+
+  suite:
+    name: The project's own tests, on Windows with the parts that ship
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache/restore@v4
+        with: {path: hand-over, key: "${{ env.BUILD }}", fail-on-cache-miss: true}
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.14"}
+      - run: python -m pip install -q --disable-pip-version-check --require-hashes -r packaging/windows/build-requirements.txt
+      - shell: pwsh
+        run: |
+          $app = "$env:RUNNER_TEMP\UGC studio"
+          Start-Process (Get-ChildItem hand-over/*-setup.exe).FullName -Wait -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', "/DIR=`"$app`""
+          $env:PYTHONPATH = "$pwd\src;$app\packages"
+          $env:PATH = "$app\tools\ffmpeg;$app\tools\node;$env:PATH"
+          Copy-Item "$app\app\ugc\motion\js\node_modules" src\ugc\motion\js -Recurse
+          $env:PYTHONUTF8 = "1"            # as the app sets it for what it starts; the tests' pretend tools are Python
+          python -m pytest -q -p no:cacheprovider -rs --durations=8
+
+  # Fresh machines that never see the project, only the installer and the script that uses it.
+  use-it:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/cache/restore@v4
+        with: {path: hand-over, key: "${{ env.BUILD }}", fail-on-cache-miss: true}
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.14"}
+      - run: python -m pip install -q --disable-pip-version-check --require-hashes -r hand-over/try-requirements.txt
+      - name: Install it, make videos, update it, uninstall it
+        shell: pwsh
+        run: python -X utf8 -u hand-over/try_it.py (Get-ChildItem hand-over/*-setup.exe).FullName results
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: results-${{ matrix.os }}
+          path: results
+          retention-days: 14
+
+  draft-release:
+    needs: [suite, use-it]
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'windows release')
+      && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: windows-2025
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache/restore@v4
+        with: {path: hand-over, key: "${{ env.BUILD }}", fail-on-cache-miss: true}
+      - name: Put the tested installer in a draft, with the source code of its ffmpeg
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python packaging/windows/draft_release.py hand-over --target $env:TARGET

@@ -30,6 +30,8 @@ ffmpeg -version                  # required for assembly (install if missing)
 ```
 
 ## The app: make a video without the commands
+**On Windows, without Python or a terminal:** there is an installer. See [docs/windows-app.md](docs/windows-app.md).
+
 ```bash
 ugc app                          # opens in your browser; on Windows, double-click "UGC studio.bat"
 ```

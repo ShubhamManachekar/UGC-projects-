@@ -30,7 +30,7 @@ ACTIVE = ("waiting", "running")
 
 
 def _file_env() -> dict[str, str | None]:
-    path = config.ROOT / ".env"
+    path = config.env_file()
     return dict(dotenv_values(path)) if path.is_file() else {}
 
 
@@ -45,6 +45,10 @@ def child_env() -> dict[str, str]:
         if env.get(name) == (value or ""):
             env.pop(name, None)
     env.update(PYTHONUTF8="1", PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
+    # Without a sign-in, Google's library goes looking for a Google Cloud server around this one.
+    # That takes about ten seconds each time and never finds one on a PC. Only the app says so:
+    # the commands can run on such a server.
+    env.setdefault("NO_GCE_CHECK", "true")
     return env
 
 
@@ -222,11 +226,17 @@ class Jobs:
             self._jobs[job["id"]] = job
 
 
+def python() -> list[str]:
+    """Start one of this project's modules. The switches say again what `child_env` says, because
+    the Python inside the Windows app ignores those settings on purpose."""
+    return [sys.executable, "-X", "utf8", "-u", "-m"]
+
+
 def _spawn(spec: Path) -> subprocess.Popen:
     extra: dict[str, Any] = {"start_new_session": True}
     if sys.platform == "win32":
         extra = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW}
-    return subprocess.Popen([sys.executable, "-m", "ugc.app.worker", str(spec)], stdin=subprocess.DEVNULL,
+    return subprocess.Popen([*python(), "ugc.app.worker", str(spec)], stdin=subprocess.DEVNULL,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                             encoding="utf-8", errors="replace", env=child_env(), **extra)
 

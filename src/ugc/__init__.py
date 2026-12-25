@@ -3,4 +3,4 @@
 SFW-only by design. See config/policies/_base_sfw.yaml for the non-removable floor.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
