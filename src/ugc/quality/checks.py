@@ -33,7 +33,7 @@ class Palette:
 
 
 def check_script(script) -> list[RuleResult]:
-    from ..direction.models import BeatKind
+    from ..direction.models import BeatKind, shows_number
     from ..direction.review import HOOK_WPM
 
     out = []
@@ -60,6 +60,14 @@ def check_script(script) -> list[RuleResult]:
 
     tells = [t for b in script.beats for t in find_tells(b.vo)] + find_tells(script.caption)
     out.append(_r("Q25", not tells, "; ".join(f"{t.kind}: {t.text}" for t in tells[:4])))
+    needs = [i for i, b in enumerate(script.beats)
+             if b.kind == BeatKind.PROOF or shows_number(b.on_screen)]
+    if needs:
+        unsourced = [i + 1 for i in needs if not script.beats[i].source.strip()]
+        out.append(_r("Q32", not unsourced, f"beats without a source: {unsourced}" if unsourced else
+                      f"{len(needs)} sourced"))
+    else:
+        out.append(_r("Q32", None, "no proof or number beats"))
     return out
 
 

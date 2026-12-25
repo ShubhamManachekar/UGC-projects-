@@ -23,6 +23,7 @@ class BeatSpan:
     broll: str = ""
     sfx: str = ""
     zoom: float = 1.0                       # punch-in for pattern interrupts
+    kind: str = ""                          # the beat kind (hook, item, proof, payoff, ...)
     words: list[Word] = field(default_factory=list)
 
     @property
@@ -72,5 +73,7 @@ def _span(script: DirectedScript, i: int, start: float, end: float, words: list[
     b = script.beats[i]
     return BeatSpan(
         index=i, start=round(start, 3), end=round(end, 3), counter=script.counter_for(i),
-        headline=b.on_screen, label=b.label, broll=b.broll, sfx=b.sfx, words=words,
+        headline=b.on_screen, label=b.label or (f"Source: {b.source}" if b.source else ""),
+        broll=b.broll, sfx=b.sfx, words=words,
+        kind=b.kind.value if hasattr(b.kind, "value") else str(b.kind),
     )

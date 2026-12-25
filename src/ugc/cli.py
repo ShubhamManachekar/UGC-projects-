@@ -208,6 +208,7 @@ def edit(
     openfilm: bool = typer.Option(True, help="Also write an OpenFilm project to edit by hand."),
     font: str | None = typer.Option(None, help="Bold .ttf/.otf for titles and captions."),
     sound: bool = typer.Option(False, help="Add whoosh/pop/ding effects on the beats (free)."),
+    progress: bool = typer.Option(False, help="Show a progress bar with markers for promised beats."),
     broll: bool = typer.Option(False, help="Generate b-roll pictures first (ugc visuals)."),
 ) -> None:
     """Edit raw talking footage into a finished 1080x1920 video from a directed script."""
@@ -218,7 +219,7 @@ def edit(
 
     ds = load_outline(script)
     style = Style(template=Template(template) if template else ds.template, grade=grade, lut=lut,
-                  music=music, font=font, sound_design=sound)
+                  music=music, font=font, sound_design=sound, progress_bar=progress)
     dest = out or str(config.workspace() / f"edit_{store.new_id()}")
     if broll:
         from .visuals.broll import fill_broll
