@@ -31,7 +31,7 @@ FADE = .35
 FLAT = {"flicker": ("lamp", "flicker"), "lightning": ("moonlight", "storm"), "alert": ("alert", "pulse"),
         "daylight": ("studio", ""), "idea": ("lamp", "")}
 # x, y, width as shares of the frame: feet stand above the captions
-BOX = {"left": (-.10, .315, .68), "centre": (.16, .315, .68), "right": (.42, .315, .68)}
+BOX = {"left": (-0.18, 0.34, 1.0), "centre": (0.0, 0.34, 1.0), "right": (0.18, 0.34, 1.0)}
 
 
 def home(character: str) -> Path:
