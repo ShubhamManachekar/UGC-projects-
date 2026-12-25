@@ -3,7 +3,7 @@ and optionally an OpenFilm project for hand edits."""
 from __future__ import annotations
 
 import shutil
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from ..direction.models import DirectedScript, Template
@@ -16,7 +16,7 @@ from .captions import (
     transcribe_words,
     write_ass,
 )
-from .fonts import find_font, font_family
+from .fonts import find_font, font_family, font_for_text
 from .layout import ACCENT, BG, LABEL, PANEL_H, SAFE_TOP
 from .openfilm_export import export_openfilm
 from .package import write_post_package
@@ -55,6 +55,7 @@ def edit(
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     style = style or Style(template=script.template)
+    style = replace(style, font=str(font_for_text(script.all_text(), style.font)))
     work = out / "_work"
     work.mkdir(exist_ok=True)
     notes: list[str] = []

@@ -2,7 +2,6 @@
 width estimate used to fit words inside their box without measuring libraries."""
 from __future__ import annotations
 
-import platform
 from pathlib import Path
 
 DEVANAGARI = (0x0900, 0x097F)
@@ -11,23 +10,13 @@ _MARKS = set(range(0x0900, 0x0904)) | set(range(0x093A, 0x0950)) | set(range(0x0
     0x0962, 0x0963}
 
 
-def has_script(text: str, lo_hi: tuple[int, int] = DEVANAGARI) -> bool:
-    lo, hi = lo_hi
-    return any(lo <= ord(c) <= hi for c in text or "")
-
-
 def font_for(text: str) -> Path:
     """A bold font that covers `text`. Uses the editor's script-aware picker."""
     try:
         from ..editor.fonts import font_for_text  # after the editor split
     except ImportError:
         from ..editor.render import font_for_text
-    font = font_for_text(text)
-    if has_script(text) and platform.system() == "Windows":
-        nirmala = Path(r"C:\Windows\Fonts\NirmalaB.ttf")
-        if nirmala.is_file():
-            return nirmala
-    return font
+    return font_for_text(text)
 
 
 def text_width(text: str, size: float) -> float:
