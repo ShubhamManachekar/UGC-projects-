@@ -28,6 +28,7 @@ OutputDir={#Out}
 OutputBaseFilename=UGC-studio-{#Version}-setup
 Compression=lzma2/max
 LZMAUseSeparateProcess=yes
+LZMANumBlockThreads=4
 SolidCompression=yes
 WizardStyle=modern
 

@@ -77,3 +77,23 @@ jobs:
           name: results-${{ matrix.os }}
           path: results
           retention-days: 14
+
+  draft-release:
+    needs: use-it
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'windows release')
+      && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: windows-2025
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache/restore@v4
+        with: {path: hand-over, key: "${{ env.BUILD }}", fail-on-cache-miss: true}
+      - name: Put the tested installer in a draft, with the source code of its ffmpeg
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python packaging/windows/draft_release.py hand-over --target $env:TARGET
