@@ -10,12 +10,15 @@ from __future__ import annotations
 
 import base64
 import shutil
+import textwrap
 from pathlib import Path
 
 import requests
 
 from .. import auth, config
 from ..editor import media
+from ..editor.fonts import find_font
+from .look import with_look
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 OPENAI_URL = "https://api.openai.com/v1/images/generations"
@@ -51,8 +54,6 @@ def generate_image(prompt: str, out: Path, *, provider: str = "auto", aspect: st
     cfg = cfg or visuals_config()
     used = pick_provider(provider if provider != "auto" else cfg["image_provider"])
     out.parent.mkdir(parents=True, exist_ok=True)
-    from .look import with_look
-
     full = f"{with_look(prompt, cfg.get('look'))}. {cfg['style']}. SFW."
     if used == "gemini":
         return gemini_image(full, out, model=cfg["gemini_image_model"], aspect=aspect), used
@@ -97,8 +98,6 @@ def openai_image(prompt: str, out: Path, *, model: str, size: str) -> Path:
 
 def local_card(text: str, out: Path, *, aspect: str = "16:9") -> Path:
     """A free fallback: a gradient card with the beat's words, drawn by ffmpeg."""
-    from ..editor.render import find_font
-
     w, h = (960, 540) if aspect == "16:9" else (1080, 1920)
     out = out.with_suffix(".png")
     (out.parent / "_card.txt").write_text(_wrap(text, 18), encoding="utf-8")
@@ -117,8 +116,6 @@ def local_card(text: str, out: Path, *, aspect: str = "16:9") -> Path:
 
 
 def _wrap(text: str, width: int) -> str:
-    import textwrap
-
     return "\n".join(textwrap.wrap(text, width=width)) or text
 
 

@@ -15,7 +15,7 @@ from pathlib import Path
 
 from ..direction.models import DirectedScript, Template
 from .captions import Word, write_vtt
-from .render import ACCENT, BG, LABEL, PANEL_H, H, W
+from .layout import ACCENT, BG, BROLL_H, BROLL_W, BROLL_Y, LABEL, PANEL_H, H, W
 from .timeline import BeatSpan
 
 
@@ -121,7 +121,6 @@ def export_openfilm(
 
     tracks = ['<section>\n  <track kind="captions" src="captions.vtt" srclang="en" label="Captions">\n</section>']
     # B-roll pictures sit above the panel, in the same box as the render (split layout only).
-    from .render import BROLL_H, BROLL_W, BROLL_Y
     stills = []
     for s in spans:
         bp = Path(s.broll) if s.broll else None

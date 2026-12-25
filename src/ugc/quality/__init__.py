@@ -13,7 +13,6 @@ from __future__ import annotations
 
 from .checks import (
     Palette,
-    _r,
     check_delivery,
     check_music,
     check_opening,
@@ -40,7 +39,7 @@ from .rules import (
 
 __all__ = [
     "BY_ID", "RULES", "SAFE_BOTTOM_PX", "SAFE_TOP_PX", "TARGET_LUFS", "Palette", "QualityReport",
-    "Rule", "RuleResult", "_r", "check_delivery", "check_music", "check_opening", "check_render",
+    "Rule", "RuleResult", "check_delivery", "check_music", "check_opening", "check_render",
     "check_script", "check_style", "check_timeline", "check_voice_start", "contrast_ratio",
     "report", "rules_markdown", "rules_prompt",
 ]
