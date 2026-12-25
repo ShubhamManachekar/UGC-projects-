@@ -12,10 +12,7 @@ jobs:
       - shell: bash
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
-          for v in 3.13.{8..18} 3.14.{0..8}; do echo "py $v $(curl -s -o /dev/null -w '%{http_code}' -I https://www.python.org/ftp/python/$v/python-$v-embed-amd64.zip)"; done
-          curl -s https://www.gyan.dev/ffmpeg/builds/release-version; echo
-          gh api repos/GyanD/codexffmpeg/releases/latest --jq '.tag_name, (.assets[]|[.name,.size,.digest]|@tsv)'
-          gh api 'repos/BtbN/FFmpeg-Builds/releases?per_page=4' --jq '.[]|.tag_name, (.assets[]|select(.name|test("win64-gpl"))|[.name,.size,.digest]|@tsv)'
+          set +e +o pipefail
           mkdir -p /d/t && cd /d/t
           T=$(gh api repos/GyanD/codexffmpeg/releases/latest --jq .tag_name)
           gh release download "$T" -R GyanD/codexffmpeg -p '*essentials_build.7z' -p '*full_build.7z'
@@ -24,4 +21,5 @@ jobs:
           gh release download "$B" -R BtbN/FFmpeg-Builds -p '*win64-gpl-shared-8*.zip' || true
           for f in *.zip; do 7z x -y "$f" >/dev/null; done
           ls -la; 
-          for x in */bin/ffmpeg.exe; do echo "=== $x"; ls -la $(dirname $x); ./$x -hide_banner -version; ./$x -hide_banner -decoders | grep -i svg; ./$x -hide_banner -filters 2>/dev/null| grep -E " (drawtext|ass|subtitles|scdet|xfade|zoompan|perspective) "; ls $(dirname $x)/..; done
+          for x in */bin/ffmpeg.exe; do echo "=== $x"; ls -la $(dirname $x); ./$x -hide_banner -version | grep -o "enable-[a-z0-9]*" | tr '\n' ' '; echo; echo "SVG: $(./$x -hide_banner -decoders | grep -i svg)"; done
+          ls ffmpeg-9.1-full_build; cat ffmpeg-9.1-full_build/README.txt | head -150
