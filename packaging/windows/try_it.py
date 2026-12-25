@@ -510,7 +510,7 @@ def the_version_before_becomes_this_one() -> None:
 def _mascot_and_3d(page: Browser, app: Path) -> None:
     rows = {r["id"]: r for r in page.ask("services")}
     check("the mascot's pictures and Blender are missing at first, and it says how to get them",
-          rows["mascot"]["state"] == rows["blender"]["state"] == "missing" and "blender.org" in rows["blender"]["fix"]
+          rows["mascot"]["state"] == rows["blender"]["state"] == "not_installed" and "blender.org" in rows["blender"]["fix"]
           and "zip" in rows["mascot"]["fix"], (rows["mascot"]["fix"], rows["blender"]["fix"]))
 
     # A stand-in pack, made of one feeling, with the picture library that came with the app.
