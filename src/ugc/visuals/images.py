@@ -9,6 +9,7 @@ Providers (config/providers.yaml -> visuals):
 from __future__ import annotations
 
 import base64
+import shutil
 from pathlib import Path
 
 import requests
@@ -99,15 +100,17 @@ def local_card(text: str, out: Path, *, aspect: str = "16:9") -> Path:
     w, h = (960, 540) if aspect == "16:9" else (1080, 1920)
     out = out.with_suffix(".png")
     (out.parent / "_card.txt").write_text(_wrap(text, 18), encoding="utf-8")
-    font = find_font()
+    shutil.copy(find_font(), out.parent / "_font.ttf")
+    # Bare names + cwd: a Windows drive colon in a path breaks ffmpeg's filter parser.
     media.run_ffmpeg([
         "-f", "lavfi", "-i",
         f"gradients=s={w}x{h}:c0=0x1f2a44:c1=0x3b2f63:x0=0:y0=0:x1={w}:y1={h}:d=1",
         "-vf", (f"drawbox=x=24:y=24:w={w - 48}:h={h - 48}:color=white@0.18:t=4,"
-               f"drawtext=fontfile='{font}':textfile='{out.parent / '_card.txt'}':expansion=none:"
+               f"drawtext=fontfile=_font.ttf:textfile=_card.txt:expansion=none:"
                f"fontsize={int(h / 7)}:fontcolor=white:line_spacing=10:x=(w-text_w)/2:y=(h-text_h)/2"),
-        "-frames:v", "1", str(out)])
-    (out.parent / "_card.txt").unlink(missing_ok=True)
+        "-frames:v", "1", out.name], cwd=out.parent)
+    for name in ("_card.txt", "_font.ttf"):
+        (out.parent / name).unlink(missing_ok=True)
     return out
 
 
