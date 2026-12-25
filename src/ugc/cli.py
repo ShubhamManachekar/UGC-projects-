@@ -8,11 +8,13 @@ from rich.console import Console
 from rich.table import Table
 
 from . import config, pipeline, store
+from .app.cli import Studio
 from .models import Status
 from .registry import available
 from .safety import load_policy
 
-app = typer.Typer(help="SFW UGC automation: trends -> script -> realistic video -> publish.", no_args_is_help=True)
+app = typer.Typer(help="Make short videos: idea, script, shots, pictures, finished file. New here? Run: ugc app",
+                  cls=Studio, no_args_is_help=True)
 console = Console()
 
 

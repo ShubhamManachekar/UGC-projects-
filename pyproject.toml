@@ -40,7 +40,7 @@ ugc = "ugc.cli:app"
 where = ["src"]
 
 [tool.setuptools.package-data]
-ugc = ["motion/js/*.mjs", "motion/js/package.json"]
+ugc = ["motion/js/*.mjs", "motion/js/package.json", "app/static/*", "app/static/fonts/*"]
 
 [tool.ruff]
 line-length = 100
