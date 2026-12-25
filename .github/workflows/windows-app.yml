@@ -1,8 +1,12 @@
 # Builds the Windows app and uses the finished installer on fresh Windows machines.
-# It never publishes anything: the installer is kept with the run for two weeks.
+#
+# It never publishes anything. When it is started by hand, or the pull request has the label
+# "windows release", the tested installer goes into a draft release, which only people who can
+# change this project see. Publishing that draft is up to you.
 name: Windows app
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
     paths: [".github/workflows/windows-app.yml", "packaging/windows/**", "src/**", "config/**", "examples/**", "pyproject.toml"]
   push:
     branches: [feat/windows-app]
@@ -10,8 +14,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: windows-app-${{ github.ref }}
+  group: windows-app-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
+env:
+  # A test build travels between these jobs in the cache, because anyone can download an artifact.
+  BUILD: windows-app-${{ github.run_id }}
 jobs:
   build:
     runs-on: windows-2025
@@ -28,23 +35,13 @@ jobs:
           $env:PYTHONPATH = "$pwd\src;$pwd\dist\UGC studio\packages"
           $env:PATH = "$pwd\dist\UGC studio\tools\ffmpeg;$env:PATH"
           python -X utf8 -m pytest -q -p no:cacheprovider
-      - uses: actions/upload-artifact@v5
-        with:
-          name: UGC-studio-installer
-          path: |
-            dist/*.exe
-            dist/*.sha256
-          compression-level: 0
-          retention-days: 14
-      - uses: actions/upload-artifact@v5
-        with:
-          name: try-it
-          path: |
-            packaging/windows/try_it.py
-            packaging/windows/try-requirements.txt
-          retention-days: 14
+      - run: |
+          mkdir hand-over
+          copy dist\*.exe, dist\*.sha256, packaging\windows\try_it.py, packaging\windows\try-requirements.txt hand-over
+      - uses: actions/cache/save@v4
+        with: {path: hand-over, key: "${{ env.BUILD }}"}
 
-  # A fresh machine that never sees the project, only the installer and the script that uses it.
+  # Fresh machines that never see the project, only the installer and the script that uses it.
   use-it:
     needs: build
     strategy:
@@ -54,14 +51,26 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
-      - uses: actions/download-artifact@v6
-        with: {merge-multiple: true}
+      - uses: actions/cache/restore@v4
+        with: {path: hand-over, key: "${{ env.BUILD }}", fail-on-cache-miss: true}
       - uses: actions/setup-python@v6
         with: {python-version: "3.14"}
-      - run: python -m pip install -q --disable-pip-version-check --require-hashes -r try-requirements.txt
+      - run: python -m pip install -q --disable-pip-version-check --require-hashes -r hand-over/try-requirements.txt
       - name: Install it, make videos, update it, uninstall it
         shell: pwsh
-        run: python -X utf8 -u try_it.py (Get-ChildItem *-setup.exe).FullName results
+        run: python -X utf8 -u hand-over/try_it.py (Get-ChildItem hand-over/*-setup.exe).FullName results
+      - name: TEMPORARY pictures in the log
+        if: always()
+        shell: bash
+        run: |
+          pip install -q pillow
+          python - <<'P'
+          import base64, io, glob
+          from PIL import Image
+          for f in sorted(glob.glob('results/*.png') + glob.glob('results/*.jpg')):
+              im = Image.open(f).convert('RGB'); im.thumbnail((1100, 1100)); b = io.BytesIO(); im.save(b, 'JPEG', quality=60)
+              print('@@IMG', f.replace('\\', '/').split('/')[-1], base64.b64encode(b.getvalue()).decode())
+          P
       - uses: actions/upload-artifact@v5
         if: always()
         with:
