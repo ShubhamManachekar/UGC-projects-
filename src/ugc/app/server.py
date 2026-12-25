@@ -174,6 +174,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(app.paste_script(vid, str(self._data().get("text", ""))))
             case ("POST", "videos", vid, "blank"):
                 return self._json(app.blank_script(vid))
+            case ("PUT", "mascot", "pack"):
+                target = app.pack_target(query.get("name", ""))
+                self._receive(target)
+                return self._json(app.pack_added(target))
             case ("PUT", "videos", vid, "files", kind):
                 return self._upload(vid, kind, query)
             case ("DELETE", "videos", vid, "files", kind):
@@ -218,13 +222,13 @@ class Handler(BaseHTTPRequestHandler):
             raise Refused("That request couldn't be read.")
         return data
 
-    def _upload(self, vid: str, kind: str, query: dict[str, str]) -> None:
+    def _receive(self, target: Path) -> None:
+        """Write the request's file beside its place, then swap it in."""
         size = _int(self.headers.get("Content-Length")) or 0
         if size <= 0:
             raise Refused("That file is empty.")
         if size > MAX_UPLOAD:
             raise Refused("That file is over 4 GB. Export a smaller copy.", code=413)
-        target = self.server.app.upload_target(vid, kind, query.get("name", ""))
         part = target.with_name(target.name + ".part")
         try:
             left = size
@@ -239,6 +243,10 @@ class Handler(BaseHTTPRequestHandler):
             os.replace(part, target)
         finally:
             part.unlink(missing_ok=True)
+
+    def _upload(self, vid: str, kind: str, query: dict[str, str]) -> None:
+        target = self.server.app.upload_target(vid, kind, query.get("name", ""))
+        self._receive(target)
         self._json(self.server.app.uploaded(vid, kind, target, shot=_int(query.get("shot")),
                                             license=query.get("license", ""), credit=query.get("credit", "")))
 

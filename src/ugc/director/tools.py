@@ -22,6 +22,7 @@ class Tool:
     fallbacks: tuple[str, ...] = ()
     native_moves: tuple[str, ...] = ()     # camera moves the tool draws itself
     needs_source: bool = False             # only usable when the plan gives a file
+    overlay: bool = False                  # only ever laid over another picture
     check: Callable[[], str | None] = field(default=lambda: None, compare=False, repr=False)
 
 
@@ -39,6 +40,19 @@ def _manim() -> str | None:
     from ..motion import manim_scenes
 
     return manim_scenes.available()
+
+
+def _blender() -> str | None:
+    from ..stage3d import blender
+
+    return blender.available()
+
+
+def _mascot() -> str | None:
+    from ..stage3d import catalog, cutout
+
+    # any mascot will do here; whether it is the one a shot asks for is checked with the shot
+    return None if any(cutout.available(c) is None for c in catalog.CHARACTERS) else cutout.available()
 
 
 def _gemini() -> str | None:
@@ -84,6 +98,12 @@ TOOLS: dict[str, Tool] = {t.name: t for t in [
     Tool("three", "3D scene in code (Three.js)", "video", "free", "none",
          ("hook", "pile-up", "debris", "3D chart"), ("manim", "card"),
          native_moves=("orbit", "push_in"), check=_three),
+    Tool("blender", "Real 3D set with the mascot (Blender)", "video", "free", "none",
+         ("story", "place", "character", "mood"), ("three", "card"),
+         native_moves=("static", "push_in", "pull_out", "pan_left", "pan_right", "tilt_up", "tilt_down",
+                       "orbit", "parallax", "handheld"), check=_blender),
+    Tool("mascot", "The mascot over a picture", "video", "free", "none",
+         ("reaction", "guide"), overlay=True, check=_mascot),
     Tool("manim", "Numbers, charts and diagrams (Manim)", "video", "free", "none",
          ("number", "chart", "steps"), ("card",), check=_manim),
     Tool("gemini_image", "Gemini picture", "picture", "paid", "api key or sign-in",

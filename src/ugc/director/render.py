@@ -14,7 +14,7 @@ from ..editor import media
 from .camera import camera_filter, overlay_x
 from .cards import technique_layout
 from .fonts import font_for
-from .plan import Layer, PlannedShot, ShotPlan
+from .plan import Camera, Layer, PlannedShot, ShotPlan
 from .planner import enforce
 
 ACCENT = "0xffb347"
@@ -46,6 +46,11 @@ def _ext(plan: ShotPlan, i: int) -> tuple[float, float]:
     tail = (shots[i].transition_sec / 2
             if i + 1 < len(shots) and shots[i].transition != "cut" else 0.0)
     return head, tail
+
+
+def shot_length(plan: ShotPlan, i: int) -> float:
+    """Seconds of picture that shot i needs, with what its transitions cover."""
+    return round(plan.shots[i].length + sum(_ext(plan, i)), 3)
 
 
 GENERATED = ("antigravity_image", "gemini_image", "openai_image", "omni_clip", "codex_image")
@@ -97,6 +102,10 @@ def _make(layer: Layer, shot: PlannedShot, plan: ShotPlan, work: Path, tag: str,
                                        "fps": plan.fps,
                                        "duration_sec": round(max(spec.duration_sec, length + 0.2), 2)})
         return render_motion(spec, work / f"{tag}.mp4"), False
+    if tool in ("blender", "mascot"):
+        from ..stage3d.render import layer_clip
+
+        return layer_clip(layer, shot, plan, work / f"{tag}.mp4", length), False
     if tool in ("speaker", "screen", "picture"):
         src = Path(layer.source)
         return src, src.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}
@@ -268,7 +277,9 @@ def render_shot(shot: PlannedShot, plan: ShotPlan, work: Path, *, head: float = 
     # and the cuts stay on the beat.
     hold = [f",tpad=stop_mode=clone:stop_duration={length:.3f}" if not s else ""
             for s in stills]
-    cam = camera_filter(shot.camera, length, plan.width, plan.height)
+    # Blender's own camera makes the move inside the set, so the finished picture is left alone.
+    move = Camera() if shot.base.tool == "blender" else shot.camera
+    cam = camera_filter(move, length, plan.width, plan.height)
     filters.append(f"[0:v]fps={plan.fps}{hold[0]},{cam},format=yuv420p[v0]")
     last = "v0"
     for j, layer in enumerate(shot.layers[1:], start=1):

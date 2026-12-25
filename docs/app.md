@@ -21,6 +21,10 @@ someone who doesn't edit video.
 "Animated story" (no filming) needs the `ugc.director` package. Without it, the app offers the two
 looks that go over your own clip. For those, a draft can be made with a stand-in before you film.
 
+With Blender installed, a shot can be a 3D room with the channel's mascot in it. Pick the set, the
+feeling, the light and the camera move in the Shots step, look at a quick picture, then render:
+[3d-sets.md](3d-sets.md).
+
 ## What it costs
 
 Each button says **Free**, **On your plan** (a sign-in with its own usage limit, no bill) or a price
@@ -56,6 +60,7 @@ Making a video again never overwrites an earlier one. Deleting a video moves it 
 | `app/videos.py` | A video's folder, its script, pictures and takes. |
 | `app/jobs.py`, `app/worker.py` | One step at a time in a child process, so it can be stopped. |
 | `app/plan.py`, `app/director.py` | Reads the shot plan for the screens, with and without `ugc.director`. |
+| `app/stage.py` | The 3D set and mascot choices in the Shots step, their quick looks and previews. |
 | `app/costs.py`, `app/plain.py`, `app/services.py` | Prices, plain words for errors and rules, what's signed in and installed. |
 | `app/desktop.py` | The app without a terminal, for the [Windows app](windows-app.md). |
 | `app/cli.py` | `ugc app`, `new`, `next`, `videos`, `status`, and the headings in `ugc --help`. |

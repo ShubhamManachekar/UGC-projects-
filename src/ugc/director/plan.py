@@ -13,6 +13,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, model_validator
 
 from ..motion.models import MotionScene
+from ..stage3d.models import StageScene
 
 PLAN_VERSION = "1"
 
@@ -60,6 +61,7 @@ class Layer(BaseModel):
     prompt: str = ""                           # picture/clip prompt (named looks, rule Q35)
     source: str = ""                           # a file to use as is (footage, picture)
     motion: MotionScene | None = None          # for the three and manim tools
+    stage: StageScene | None = None            # for the blender and mascot tools
     box: tuple[float, float, float] = (0.08, 0.30, 0.84)   # overlay x, y, width as frame shares
     key_background: bool = True                # overlays: drop a motion scene's flat background
     depth: float = Field(1.0, ge=0.0, le=4.0)  # parallax speed relative to the base layer

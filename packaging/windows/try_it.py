@@ -308,8 +308,10 @@ def _use_it() -> None:
         rows = {r["id"]: r for r in page.ask("services")}
         for name in ("ffmpeg", "three", "manim"):
             check(f"{name} came with the app and works", rows[name]["state"] == "ready", rows[name]["fix"])
-        said = " ".join(r["fix"] for r in rows.values() if r["group"] == "tool")
+        said = " ".join(r["fix"] for r in rows.values() if r["group"] == "tool" and r["id"] != "blender")
         check("no advice to use pip or npm for its own parts", not re.search(r"pip install|npm install|winget", said), said)
+        blender = rows["blender"]                             # not one of its parts: people install it if they want 3D sets
+        check("says how to get Blender, which doesn't come with it", blender["state"] == "ready" or "blender.org" in blender["fix"], blender["fix"])
         check("what isn't included says so", "isn't in the Windows app" in rows["whisper"]["fix"], rows["whisper"]["fix"])
         for account in ("gemini", "chatgpt", "claude"):
             row = next(r for r in rows.values() if r.get("account") == account)

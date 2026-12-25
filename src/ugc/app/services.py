@@ -84,7 +84,25 @@ def _motion() -> list[dict[str, Any]]:
     for name, reason in availability().items():
         title, use = about.get(name, (name, ""))
         rows.append(_row(name, title, "tool", MISSING if reason else READY, use, cost="Free", fix=reason or ""))
-    return rows
+    return rows + _stage()
+
+
+def _stage() -> list[dict[str, Any]]:
+    """Blender for the 3D sets, and the mascot's ready-made pictures."""
+    from ..stage3d import blender, catalog, cutout, render
+
+    why = blender.available()
+    found = blender.find()
+    card = render.device(ask=False)
+    how = "" if why or not found else f"with {found[1]}" + (f" on your {card.split(' (')[0]}" if card else "")
+    who = catalog.CHARACTERS[catalog.default_character()]["name"].split(",")[0]
+    pack = cutout.has_any(catalog.default_character())
+    return [
+        _row("blender", "3D sets (Blender)", "tool", MISSING if why else READY, "Real rooms with the mascot acting in them, light and camera moves",
+             how=how, cost="Free, a separate program", fix=why or ""),
+        _row("mascot", f"{who}'s ready-made pictures", "tool", READY if pack else MISSING,
+             f"{who} in front of any picture, without a 3D render", cost="Free",
+             fix="Add the pack you were given (a zip file)." + ("" if why else " Without it, Blender draws each feeling the first time you use it."))]
 
 
 def _director() -> list[dict[str, Any]]:

@@ -22,7 +22,7 @@ console = Console()
 START, MAKE, CHECK, AUTO = "Start here", "One step at a time", "Look things up", "Automatic pipeline"
 HEADINGS = {
     **dict.fromkeys(("app", "new", "next", "videos", "status"), START),
-    **dict.fromkeys(("analyze-reel", "direct", "crew", "plan-shots", "render-shots", "visuals", "motion", "edit", "lyric-video"), MAKE),
+    **dict.fromkeys(("analyze-reel", "direct", "crew", "plan-shots", "render-shots", "visuals", "motion", "stage", "edit", "lyric-video"), MAKE),
     **dict.fromkeys(("review-script", "validate-script", "quality-rules", "doctor", "crew-status", "providers", "channels",
                      "policy"), CHECK),
     **dict.fromkeys(("trends", "run", "review", "approve", "publish"), AUTO),

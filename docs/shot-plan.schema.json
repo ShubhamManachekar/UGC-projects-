@@ -104,6 +104,17 @@
           ],
           "default": null
         },
+        "stage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StageScene"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "box": {
           "default": [
             0.08,
@@ -339,6 +350,104 @@
         "layers"
       ],
       "title": "PlannedShot",
+      "type": "object"
+    },
+    "StageScene": {
+      "description": "A set with the mascot in it, or the mascot alone to lay over a picture.",
+      "properties": {
+        "set": {
+          "default": "study",
+          "title": "Set",
+          "type": "string"
+        },
+        "character": {
+          "default": "jugnu",
+          "title": "Character",
+          "type": "string"
+        },
+        "emotion": {
+          "default": "curious",
+          "title": "Emotion",
+          "type": "string"
+        },
+        "emotion_to": {
+          "default": "",
+          "title": "Emotion To",
+          "type": "string"
+        },
+        "light": {
+          "default": "",
+          "title": "Light",
+          "type": "string"
+        },
+        "light_to": {
+          "default": "",
+          "title": "Light To",
+          "type": "string"
+        },
+        "change_at": {
+          "default": 0.45,
+          "maximum": 0.95,
+          "minimum": 0.05,
+          "title": "Change At",
+          "type": "number"
+        },
+        "camera": {
+          "default": "push_in",
+          "enum": [
+            "static",
+            "push_in",
+            "pull_out",
+            "pan_left",
+            "pan_right",
+            "tilt_up",
+            "tilt_down",
+            "orbit",
+            "parallax",
+            "handheld",
+            "snap_zoom",
+            "vertigo",
+            "rise"
+          ],
+          "title": "Camera",
+          "type": "string"
+        },
+        "framing": {
+          "default": "wide",
+          "enum": [
+            "wide",
+            "medium",
+            "close"
+          ],
+          "title": "Framing",
+          "type": "string"
+        },
+        "amount": {
+          "default": 1.0,
+          "maximum": 2.0,
+          "minimum": 0.2,
+          "title": "Amount",
+          "type": "number"
+        },
+        "turn": {
+          "default": 0.0,
+          "maximum": 180,
+          "minimum": -180,
+          "title": "Turn",
+          "type": "number"
+        },
+        "place": {
+          "default": "right",
+          "enum": [
+            "left",
+            "centre",
+            "right"
+          ],
+          "title": "Place",
+          "type": "string"
+        }
+      },
+      "title": "StageScene",
       "type": "object"
     }
   },

@@ -179,6 +179,20 @@ In a script, a motion beat carries its scene:
 In b-roll the scene renders at 1280x720 for the panel; if a renderer isn't installed the beat gets a
 free card instead.
 
+## 3D sets with a mascot (Blender)
+Free, on your own PC: a shot can be a 3D room (study, corridor, hotel room, train or an empty stage)
+with the channel's mascot in it, with 62 emotions, 12 light looks and 13 camera moves. The
+director picks from the words, you can change it in the app's Shots step, and renders can be
+stopped and carried on. Needs Blender 4.0 or newer; without it the other free tools are used.
+
+```
+ugc stage                        # is Blender here, and how to install it
+ugc stage list                   # sets, emotions, light looks, camera moves
+ugc stage look --set train --emotion scared --light flicker --out look.jpg
+ugc stage render --set train --emotion scared --emotion-to laugh --camera orbit --out shot.mp4
+```
+Times, how to add a set and how to change the mascot: [docs/3d-sets.md](docs/3d-sets.md).
+
 ## Director: tools, camera moves and the crew
 The director picks, for every shot, the tool that makes it (title card, Three.js, Manim, your
 footage or picture, or a paid picture or clip when one is set up), what is layered on top (a Manim

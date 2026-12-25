@@ -398,3 +398,17 @@ details[open] > .check-list, details[open] > ul { margin-top: 10px; }
   .dock-in .row { width: 100%; }
   .dock-in .row > * { flex: 1; }
 }
+
+/* a shot's 3D set, and the mascot over a picture */
+.stage { display: grid; gap: 14px; padding: 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+.stage-size { display: grid; gap: 6px; }
+.stage-looks { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 14px; align-items: start; }
+.stage-looks > img, .stage-looks > video, .stage-empty { width: 168px; aspect-ratio: 9 / 16; border-radius: 6px; object-fit: cover; background: #0d1518; }
+.stage-empty { display: grid; place-items: center; margin: 0; padding: 14px; text-align: center; color: #cfe3df; font-size: 0.93rem; }
+.stage-acts { display: grid; gap: 8px; justify-items: start; }
+@media (max-width: 560px) { .stage-looks { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: no-preference) {
+  [data-move=snap_zoom] .cam { animation: punch 2.4s steps(1) infinite; }
+  [data-move=rise] .cam { animation: tilt 3s ease-in-out infinite reverse; }
+  .move-demo[data-move=vertigo] .far { animation: push 3.2s ease-in-out infinite reverse; }
+}

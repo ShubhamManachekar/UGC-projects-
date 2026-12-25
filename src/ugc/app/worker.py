@@ -288,8 +288,10 @@ def _render_drawn(video: videos.Video) -> dict:
         check_timeline,
         report,
     )
+    from ..stage3d import render as stage_render
     from ..studio.inspect import check_audio, check_frames
     from . import director
+    from . import stage as stage_app
 
     script, status, s = _script(video), tool_status(), video.settings
     left = director.waiting(director.wanted(video, script, status), set(videos.pictures(video)))
@@ -304,6 +306,9 @@ def _render_drawn(video: videos.Video) -> dict:
     doing("Finding the beat of the music" if music else "Planning the shots")
     with nothing_else_billed() as status:                # making the video is free, whatever the plan asks
         drawn = director.build(video, script, status, music=str(music) if music else None)
+    _stage_quality(video)
+    stage_render.tell = _further
+    stage_app.keep_lengths(video, videos.script_hash(script), drawn)
     for shot in drawn.shots:
         if shot.base.source:
             shot.base.source = str(_looped(Path(shot.base.source), shot.length + 1.5, work / f"own_{shot.index}.mp4"))
@@ -314,6 +319,7 @@ def _render_drawn(video: videos.Video) -> dict:
             shot.technique = ""
     with nothing_else_billed(), watching("ugc.director.render", render_shot="Drawing a shot", join="Joining the shots"):
         render_plan(drawn, bare, work=work / "shots", status=status)
+        stage_app.show_made(video, videos.script_hash(script), drawn)
     final = out / "final.mp4"
     if s.captions:
         doing("Putting the words on screen")
@@ -348,6 +354,30 @@ def _render_drawn(video: videos.Video) -> dict:
     shutil.rmtree(work, ignore_errors=True)
     _add_take(video, script, n, stand_in=False, duration=drawn.duration, score=quality.score, music=music)
     return {"take": n, "score": quality.score}
+
+
+def stage(video: videos.Video, options: dict) -> dict:
+    """A quick look, a small preview or the real render of the 3D shots."""
+    from ..director.tools import tool_status
+    from . import director
+    from . import stage as stage_app
+
+    script = _script(video)
+    use_font_for(script.all_text())
+    _stage_quality(video)
+    drawn = director.build(video, script, tool_status(), music=str(m) if (m := video.upload("music")) else None)
+    now = videos.script_hash(script)
+    stage_app.keep_lengths(video, now, drawn)
+    return stage_app.run(video, drawn, now, options, _further)
+
+
+def _stage_quality(video: videos.Video) -> None:
+    if video.settings.stage_quality != "auto":            # else what config/providers.yaml says, as on the page
+        config.providers().setdefault("stage3d", {})["quality"] = video.settings.stage_quality      # this process only
+
+
+def _further(text: str) -> None:
+    say(doing=text, more=True)
 
 
 def _post_files(video: videos.Video, script: Any, out: Path) -> None:
@@ -506,7 +536,7 @@ def reference(video: videos.Video, _options: dict) -> dict:
     return {"notes": bd.style_notes()}
 
 
-STEPS = {"write_quick": write_quick, "write_crew": write_crew, "write_signin": write_signin, "direct": direct, "pictures": pictures, "render": render,
+STEPS = {"write_quick": write_quick, "write_crew": write_crew, "write_signin": write_signin, "direct": direct, "pictures": pictures, "stage": stage, "render": render,
          "inspect": inspect, "reference": reference}
 
 
