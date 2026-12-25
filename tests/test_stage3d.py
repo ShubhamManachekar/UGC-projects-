@@ -209,6 +209,20 @@ def test_a_clip_has_every_frame(fake, length, quality, frames):
     assert _frames(render.render_clip(StageScene(), length, quality=quality, width=270, height=480)) == frames
 
 
+@FFMPEG
+@POSIX
+def test_frames_without_a_clip_are_not_finished(fake, monkeypatch):
+    jobs = fake()
+    shot = render.shot_for(StageScene(set="train"), 0.3, "preview", width=270, height=480)
+    with monkeypatch.context() as m:
+        m.setattr(render, "finish", lambda *_a: (_ for _ in ()).throw(RuntimeError("ffmpeg stopped")))
+        with pytest.raises(RuntimeError):
+            render.make(shot)
+    assert shot.done == len(shot.frames) and render.seconds_left(shot) > 0
+    assert render.make(shot).is_file() and render.seconds_left(shot) == 0
+    assert len(jobs()) == 1                                    # nothing was drawn again
+
+
 @POSIX
 def test_a_changed_scene_is_another_render():
     a = render.shot_for(StageScene(set="train", light="lamp"), 3, "fast")

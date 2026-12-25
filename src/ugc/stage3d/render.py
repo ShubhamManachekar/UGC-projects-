@@ -206,9 +206,11 @@ def seconds_per_frame(shot: Shot) -> float | None:
 
 def seconds_left(shot: Shot) -> float | None:
     """How long the rest of this clip takes. 0 when it is already there, None when nothing is measured yet."""
-    left = len(shot.frames) - shot.done
-    if left <= 0:
+    if shot.result.is_file():
         return 0.0
+    left = len(shot.frames) - shot.done
+    if left <= 0:                                            # drawn, but stopped before it became a clip
+        return BUILD_SECONDS
     each = seconds_per_frame(shot)
     return None if each is None else BUILD_SECONDS + each * left
 
@@ -256,8 +258,9 @@ def make(shot: Shot, *, name: str = "The 3D scene") -> Path:
                 left = sum(recent) / len(recent) * (total - n)
                 tell(f"{name}: frame {min(n, total)} of {total}" + (f", {in_words(left)} left" if n < total else ""))
 
-    blender.run({**shot.job, "do": "frames", "frames": shot.frames, "out": str(frames.resolve()),
-                 "warm_up": total == 1, "device": _wanted_device()}, on_event)
+    if begun < total:
+        blender.run({**shot.job, "do": "frames", "frames": shot.frames, "out": str(frames.resolve()),
+                     "warm_up": total == 1, "device": _wanted_device()}, on_event)
     # the first frame of a run also sets up the renderer, so it isn't how long a frame takes
     _remember(shot, card, took[1:] or took)
     finish(shot, frames)
