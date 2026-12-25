@@ -49,9 +49,21 @@ def stage_script(item: ContentItem) -> ContentItem:
     check_persona(persona_cfg, policy)
 
     assert item.trend is not None, "Run trend stage first."
-    item.script = write_script(
-        channel_cfg=ch, persona_cfg=persona_cfg, trend=item.trend, policy=policy
-    )
+    if config.providers().get("script", {}).get("director"):
+        # Director mode: beats + shots + on-screen text, reviewed, saved beside the item.
+        from .direction.writer import direct_script, save_script
+
+        directed, review = direct_script(
+            channel_cfg=ch, persona_cfg=persona_cfg, policy=policy, trend=item.trend,
+            template=config.providers()["script"].get("template", "split_listicle"),
+        )
+        save_script(directed, item_dir(config.workspace(), item.id) / "directed_script.json")
+        item.notes.append(f"Director review: {review.score}/100")
+        item.script = directed.to_script()
+    else:
+        item.script = write_script(
+            channel_cfg=ch, persona_cfg=persona_cfg, trend=item.trend, policy=policy
+        )
     item.status = Status.SCRIPTED
     store.save(item)
     return item

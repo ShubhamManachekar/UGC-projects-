@@ -9,6 +9,11 @@ script:
   provider: anthropic
   model: claude-sonnet-4-6          # claude-opus-4-8 for premium quality
   premium_model: claude-opus-4-8
+  # Director mode: write beats, shots and on-screen text, self-review, and save
+  # directed_script.json next to each item (used by `ugc edit`). Same API key, no extra cost
+  # beyond at most one revision call.
+  director: false
+  template: split_listicle          # or: talking_head
 
 image:
   provider: flux_replicate          # or: nano_banana

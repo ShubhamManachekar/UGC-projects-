@@ -1,6 +1,8 @@
 """Command-line interface for the UGC automation pipeline."""
 from __future__ import annotations
 
+from pathlib import Path
+
 import typer
 from rich.console import Console
 from rich.table import Table
@@ -113,6 +115,106 @@ def publish(item_id: str) -> None:
         raise typer.BadParameter(f"No item {item_id}")
     item = pipeline.stage_publish(item)
     console.print(f"[green]Published[/green] {item.id} -> {item.published_ref}")
+
+
+# ── Creative direction + editor ──────────────────────────────────────────────
+
+
+@app.command("analyze-reel")
+def analyze_reel_cmd(
+    video: str,
+    transcribe: bool = typer.Option(False, help="Transcribe with faster-whisper for hook + pace."),
+    out: str | None = typer.Option(None, help="Folder for breakdown.json and keyframes."),
+) -> None:
+    """Break down a reference reel (shots, pacing, dead air, loudness, hook). Free, local."""
+    from .direction.breakdown import analyze_reel
+
+    bd = analyze_reel(video, out_dir=out, transcribe=transcribe)
+    console.print(bd.style_notes(), markup=False)
+    console.print(f"Loudness: {bd.loudness_lufs} LUFS · keyframes: {len(bd.keyframes)}")
+
+
+@app.command()
+def direct(
+    channel: str,
+    brief: str = typer.Option("", help="What the video is about, in your words."),
+    outline: str | None = typer.Option(None, help="Hand-written YAML/JSON outline (no API call)."),
+    style_ref: str | None = typer.Option(None, help="breakdown.json from analyze-reel to match."),
+    template: str = typer.Option("split_listicle", help="split_listicle | talking_head"),
+    premium: bool = typer.Option(False, help="Use the premium script model."),
+    out: str | None = typer.Option(None, help="Where to save the directed script JSON."),
+) -> None:
+    """Write and direct a script (beats, on-screen text, shots), then review it."""
+    from .direction.models import ReelBreakdown, Template
+    from .direction.review import review_script
+    from .direction.writer import direct_script, load_outline, save_script
+
+    ch = config.channel(channel)
+    if outline:
+        script = load_outline(outline)
+        policy = load_policy(ch["policy_profile"])
+        from .safety import check_generation_prompt
+
+        check_generation_prompt(script.all_text(), policy)
+        review = review_script(script, max_duration_sec=int(ch.get("max_duration_sec", 60)))
+    else:
+        from .trends import pick_top
+
+        ref = (ReelBreakdown.model_validate_json(Path(style_ref).read_text(encoding="utf-8"))
+               if style_ref else None)
+        trend = None if brief else pick_top(ch.get("niche", ""))
+        script, review = direct_script(
+            channel_cfg=ch, persona_cfg=config.persona(ch["persona"]),
+            policy=load_policy(ch["policy_profile"]), trend=trend, brief=brief,
+            template=Template(template), style_ref=ref, premium=premium,
+        )
+    path = save_script(script, out or config.workspace() / f"directed_{store.new_id()}.json")
+    console.print(review.summary(), markup=False)
+    console.print(f"[green]Saved[/green] {path}")
+
+
+@app.command("review-script")
+def review_script_cmd(path: str, max_sec: int = 60) -> None:
+    """Score a directed script for hook, pacing, structure and CTA. Free, local."""
+    from .direction.review import review_script
+    from .direction.writer import load_outline
+
+    console.print(review_script(load_outline(path), max_duration_sec=max_sec).summary(), markup=False)
+
+
+@app.command()
+def edit(
+    footage: str,
+    script: str = typer.Option(..., help="Directed script (.json/.yaml)."),
+    out: str | None = typer.Option(None, help="Output folder (default: content/edit_<id>)."),
+    template: str | None = typer.Option(None, help="Override the script's template."),
+    grade: str = typer.Option("none", help="none | warm | golden_hour | cool | punchy | cinematic"),
+    lut: str | None = typer.Option(None, help="A .cube LUT applied after the grade."),
+    music: str | None = typer.Option(None, help="Background music, ducked under the voice."),
+    cut_silence: bool = typer.Option(True, help="Remove pauses (jump cuts)."),
+    transcribe: bool | None = typer.Option(None, help="Force (or disable) faster-whisper captions."),
+    openfilm: bool = typer.Option(True, help="Also write an OpenFilm project to edit by hand."),
+    font: str | None = typer.Option(None, help="Bold .ttf/.otf for titles and captions."),
+) -> None:
+    """Edit raw talking footage into a finished 1080x1920 video from a directed script."""
+    from .direction.models import Template
+    from .direction.writer import load_outline
+    from .editor import Style
+    from .editor import edit as run_edit
+
+    ds = load_outline(script)
+    style = Style(template=Template(template) if template else ds.template, grade=grade, lut=lut,
+                  music=music, font=font)
+    dest = out or str(config.workspace() / f"edit_{store.new_id()}")
+    res = run_edit(footage, ds, dest, style=style, cut_silence=cut_silence, transcribe=transcribe,
+                   openfilm=openfilm)
+    for note in res.notes:
+        console.print(note, style="yellow", markup=False)
+    console.print(f"[green]Done[/green] {res.duration:.1f}s · captions: {res.captions_source}")
+    if res.video:
+        console.print(f"Video: {res.video}")
+    if res.openfilm_dir:
+        console.print(f"OpenFilm project: {res.openfilm_dir}  (npx -y openfilm@latest open <folder>)")
 
 
 if __name__ == "__main__":

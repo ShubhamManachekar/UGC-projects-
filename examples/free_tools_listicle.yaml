@@ -1,0 +1,39 @@
+# A hand-written directed script. Review it with:  ugc review-script examples/free_tools_listicle.yaml
+# Edit footage with it:  ugc edit raw.mp4 --script examples/free_tools_listicle.yaml --grade warm
+title: 3 free tools that replace paid video apps
+template: split_listicle
+hook_style: number + payoff
+comment_keyword: TOOLS
+music_mood: upbeat lo-fi, 100 bpm
+beats:
+  - kind: hook
+    vo: Three free tools that replace your paid video apps.
+    on_screen: 3 FREE tools
+    label: Cancel your subscriptions
+    shot: MCU, direct to lens, slight push-in
+    broll: grid of paid app logos, each stamped FREE
+  - kind: item
+    vo: Number one. OpenFilm. Your coding agent edits the whole video for you.
+    on_screen: OpenFilm
+    label: replaces paid editors
+    shot: MCU, lean in on the name
+    broll: screen recording of the OpenFilm timeline
+  - kind: item
+    vo: Number two. Faster Whisper. Word perfect captions on your own laptop.
+    on_screen: Faster Whisper
+    label: replaces caption apps
+    shot: punch-in, hand gesture on "own laptop"
+    broll: captions appearing word by word
+  - kind: item
+    vo: Number three. FFmpeg. It does the cuts, the grade and the sound mix.
+    on_screen: FFmpeg
+    label: replaces the export button
+    shot: wide, then snap back to MCU
+    broll: terminal running the render
+  - kind: cta
+    vo: Comment TOOLS and I will send you all three links.
+    on_screen: Comment "TOOLS"
+    shot: MCU, point down to comments
+caption: |
+  Stop paying for video apps. These 3 are free and open source.
+hashtags: ["#opensource", "#videoediting", "#aitools"]
