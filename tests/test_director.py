@@ -420,3 +420,75 @@ def test_parse_bbox():
     line = "[Parsed_bbox_0] x1:453 x2:626 w:174 h:246 crop=174:246:453:837 drawbox=453:837:174:246"
     assert parse_bbox(line) == (453, 837, 174, 246)
     assert parse_bbox("nothing here") is None
+
+
+# ── review fixes ──────────────────────────────────────────────────────────────
+
+@pytest.mark.skipif(not FFMPEG, reason="ffmpeg not installed")
+def test_card_prints_percent_signs_verbatim(tmp_path):
+    from ugc.director.cards import title_card
+
+    out = title_card("40% faster, 100% free", tmp_path / "c", 180, 320)
+    assert out.is_file()
+
+
+@pytest.mark.skipif(not FFMPEG, reason="ffmpeg not installed")
+def test_short_video_holds_its_last_frame(tmp_path):
+    from ugc.director.plan import Layer, PlannedShot
+    from ugc.director.render import render_shot
+
+    clip = tmp_path / "short.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=180x320:r=10:d=1",
+                    "-pix_fmt", "yuv420p", str(clip)], check=True)
+    shot = PlannedShot(index=0, start=0, end=3, layers=[Layer(tool="picture", source=str(clip))],
+                       camera=Camera(move="push_in"))
+    plan = ShotPlan(width=180, height=320, fps=10, shots=[shot])
+    out = render_shot(shot, plan, tmp_path, cards=False)
+    probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of",
+                            "csv=p=0", str(out)], capture_output=True, text=True, check=True)
+    assert float(probe.stdout) == pytest.approx(3.0, abs=0.15)
+
+
+def test_picture_service_failure_falls_back_at_render(tmp_path, monkeypatch):
+    from ugc.director import render, tools
+    from ugc.director.plan import Layer, PlannedShot
+
+    monkeypatch.setattr(tools, "tool_status", lambda: READY | {"antigravity_image": None})
+    calls = []
+
+    def fake_make(layer, shot, plan, work, tag, length):
+        calls.append(layer.tool)
+        if layer.tool != "card":
+            raise RuntimeError("quota used up")
+        return tmp_path / "card.png", True
+
+    monkeypatch.setattr(render, "_make", fake_make)
+    shot = PlannedShot(index=0, start=0, end=2, layers=[Layer(tool="antigravity_image", text="x")])
+    plan = ShotPlan(shots=[shot])
+    _, still = render.make_source(shot.layers[0], shot, plan, tmp_path, "s", 2.0)
+    assert still and calls == ["antigravity_image", "card"]
+    assert shot.fallback_from == "antigravity_image"
+    assert any("failed at render" in n for n in plan.notes)
+
+
+def test_crew_timeout_passes_the_job_on():
+    c, run = crew()
+    inner = run
+
+    def slow_agy(cmd, **kw):
+        if Path(cmd[0]).name == "agy":
+            raise subprocess.TimeoutExpired(cmd, 5)
+        return inner(cmd, **kw)
+
+    c.run = slow_agy
+    res = c.dispatch("picture_prompt", "temple")
+    assert res.worker == "chatgpt"
+    assert any("no answer within" in line for line in res.log)
+
+
+@pytest.mark.parametrize("text,value", [("-40% churn", -40.0), ("\u22121,240 this month", -1240.0),
+                                        ("Top-5 tips", 5.0), ("2 layers", 2.0), ("no number", None)])
+def test_first_number_keeps_the_sign(text, value):
+    from ugc.director.planner import first_number
+
+    assert first_number(text) == value

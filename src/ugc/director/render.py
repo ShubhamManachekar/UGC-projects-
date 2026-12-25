@@ -48,9 +48,43 @@ def _ext(plan: ShotPlan, i: int) -> tuple[float, float]:
     return head, tail
 
 
+GENERATED = ("antigravity_image", "gemini_image", "openai_image", "omni_clip", "codex_image")
+
+
 def make_source(layer: Layer, shot: PlannedShot, plan: ShotPlan, work: Path, tag: str,
                 length: float) -> tuple[Path, bool]:
-    """(file, is_still) for one layer, made by its tool."""
+    """(file, is_still) for one layer. A picture or clip service that fails at render time
+    (expired key, used-up quota, no picture back) is skipped for the next tool in its fallback
+    chain that is ready here, ending at the free card; the plan's notes say so."""
+    if layer.tool not in GENERATED:
+        return _make(layer, shot, plan, work, tag, length)
+    from .tools import TOOLS, tool_status
+
+    status = tool_status()
+    tried: list[str] = []
+    queue = [layer.tool]
+    while queue:
+        tool = queue.pop(0)
+        if tool in tried or (tool != layer.tool and status.get(tool) is not None):
+            continue
+        tried.append(tool)
+        try:
+            made = _make(layer.model_copy(update={"tool": tool}), shot, plan, work, tag, length)
+        except Exception as exc:  # noqa: BLE001  any service failure: try the next tool
+            plan.notes.append(f"Shot {shot.index + 1}: {tool} failed at render ({str(exc)[:120]}).")
+            queue.extend(t for t in TOOLS[tool].fallbacks if t in GENERATED)
+            continue
+        if tool != layer.tool:
+            plan.notes.append(f"Shot {shot.index + 1}: used {tool} instead of {layer.tool}.")
+            shot.fallback_from = shot.fallback_from or layer.tool
+        return made
+    plan.notes.append(f"Shot {shot.index + 1}: no picture service worked; used a free card.")
+    shot.fallback_from = shot.fallback_from or layer.tool
+    return _make(layer.model_copy(update={"tool": "card"}), shot, plan, work, tag, length)
+
+
+def _make(layer: Layer, shot: PlannedShot, plan: ShotPlan, work: Path, tag: str,
+          length: float) -> tuple[Path, bool]:
     tool = layer.tool
     if tool in ("three", "manim"):
         from ..motion import render_motion
@@ -110,7 +144,7 @@ def _card_filters(shot: PlannedShot, plan: ShotPlan, work: Path, tag: str) -> li
     if cl.step:
         cur, total = cl.step
         (work / f"{tag}_step.txt").write_text(f"STEP {shot.step}", encoding="utf-8")
-        out.append(f"drawtext=fontfile={font}:textfile={tag}_step.txt:fontsize={int(26 * k)}:"
+        out.append(f"drawtext=fontfile={font}:expansion=none:textfile={tag}_step.txt:fontsize={int(26 * k)}:"
                    f"fontcolor={ACCENT}:x={cl.x + cl.pad}:y={cl.step_y}:{alpha}")
         seg_x = cl.x + cl.pad + int(200 * k)
         gap = int(6 * k)
@@ -123,7 +157,7 @@ def _card_filters(shot: PlannedShot, plan: ShotPlan, work: Path, tag: str) -> li
         name = f"{tag}_{line.key}{i}.txt"
         (work / name).write_text(line.text, encoding="utf-8")
         col = INK if line.key == "name" else "0xd8d4cc"
-        out.append(f"drawtext=fontfile={font}:textfile={name}:fontsize={line.size}:"
+        out.append(f"drawtext=fontfile={font}:expansion=none:textfile={name}:fontsize={line.size}:"
                    f"fontcolor={col}:x={line.x}:y={line.y}:{alpha}")
     return out
 
@@ -150,7 +184,7 @@ def _headline_filters(shot: PlannedShot, plan: ShotPlan, work: Path, tag: str) -
     for i, line in enumerate(lines):
         name = f"{tag}_h{i}.txt"
         (work / name).write_text(line, encoding="utf-8")
-        out.append(f"drawtext=fontfile={font}:textfile={name}:fontsize={size}:fontcolor={INK}:"
+        out.append(f"drawtext=fontfile={font}:expansion=none:textfile={name}:fontsize={size}:fontcolor={INK}:"
                    f"x=(w-text_w)/2:y={top + i * lead}")
     return out
 
@@ -188,17 +222,23 @@ def render_shot(shot: PlannedShot, plan: ShotPlan, work: Path, *, head: float = 
     args: list[str] = []
     filters: list[str] = []
     sources: list[Path] = []
+    stills: list[bool] = []
     for j, layer in enumerate(shot.layers):
         src, still = make_source(layer, shot, plan, work, f"{tag}_{j}", length)
         sources.append(src)
+        stills.append(still)
         if still:
             args += ["-loop", "1", "-framerate", str(plan.fps), "-t", f"{length:.3f}", "-i",
                      str(src.resolve())]
         else:
             seek = (shot.start - head) if layer.tool in ("speaker", "screen") else 0.0
             args += ["-ss", f"{max(0.0, seek):.3f}", "-t", f"{length:.3f}", "-i", str(src.resolve())]
+    # A video shorter than its shot holds its last frame, so every shot keeps its planned length
+    # and the cuts stay on the beat.
+    hold = [f",tpad=stop_mode=clone:stop_duration={length:.3f}" if not s else ""
+            for s in stills]
     cam = camera_filter(shot.camera, length, plan.width, plan.height)
-    filters.append(f"[0:v]fps={plan.fps},{cam},format=yuv420p[v0]")
+    filters.append(f"[0:v]fps={plan.fps}{hold[0]},{cam},format=yuv420p[v0]")
     last = "v0"
     for j, layer in enumerate(shot.layers[1:], start=1):
         if layer.role == "foreground":
@@ -208,7 +248,8 @@ def render_shot(shot: PlannedShot, plan: ShotPlan, work: Path, *, head: float = 
                 "strength": min(0.6, shot.camera.strength * (1 + 0.7 * layer.depth) + 0.02),
                 "shake_px": shot.camera.shake_px * (1 + 0.5 * layer.depth)})
             ff = camera_filter(fcam, length, plan.width, plan.height)
-            filters.append(f"[{j}:v]fps={plan.fps},format=yuva420p,{ff},format=yuva420p[o{j}]")
+            filters.append(f"[{j}:v]fps={plan.fps}{hold[j]},format=yuva420p,{ff},"
+                           f"format=yuva420p[o{j}]")
             filters.append(f"[{last}][o{j}]overlay=x=0:y=0:shortest=1[v{j}]")
             last = f"v{j}"
             continue
@@ -216,7 +257,7 @@ def render_shot(shot: PlannedShot, plan: ShotPlan, work: Path, *, head: float = 
         ow = int(plan.width * bw) // 2 * 2
         keyed = layer.key_background and layer.tool in ("three", "manim")
         key = ",colorkey=0x11131a:0.12:0.08" if keyed else ""
-        filters.append(f"[{j}:v]fps={plan.fps},scale={ow}:-2{key},format=yuva420p[o{j}]")
+        filters.append(f"[{j}:v]fps={plan.fps}{hold[j]},scale={ow}:-2{key},format=yuva420p[o{j}]")
         x = overlay_x(shot.camera, length, plan.width * bx, plan.width, layer.depth + 1.0)
         y = int(plan.height * by)
         if keyed and needs_plate(shot):

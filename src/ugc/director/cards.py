@@ -44,7 +44,7 @@ def title_card(text: str, out: Path, width: int, height: int, *, accent: str = "
     for i, line in enumerate(lines):
         name = f"{out.stem}_l{i}.txt"
         (work / name).write_text(line, encoding="utf-8")
-        draws.append(f"drawtext=fontfile=_card_font.ttf:textfile={name}:fontsize={size}:"
+        draws.append(f"drawtext=fontfile=_card_font.ttf:expansion=none:textfile={name}:fontsize={size}:"
                      f"fontcolor=0xf4f1ea:x=(w-text_w)/2:y={top + i * lead}")
     bar_y = top + len(lines) * lead + int(size * 0.25)
     draws.append(f"drawbox=x=(iw-{int(width * 0.18)})/2:y={bar_y}:w={int(width * 0.18)}:"

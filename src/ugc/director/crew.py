@@ -151,6 +151,16 @@ class Crew:
 
     # ── one call ───────────────────────────────────────────────────────────────
     def ask(self, w: Worker, prompt: str) -> Reply:
+        """One call. Any way the call can fail (timeout, missing program, bad output) comes back
+        as CrewRunError, so the job moves on to the next member."""
+        try:
+            return self._ask(w, prompt)
+        except subprocess.TimeoutExpired as exc:
+            raise CrewRunError(f"{w.name}: no answer within {exc.timeout:.0f} s") from exc
+        except OSError as exc:
+            raise CrewRunError(f"{w.name}: could not start ({exc})") from exc
+
+    def _ask(self, w: Worker, prompt: str) -> Reply:
         backend, why = self.backend(w)
         if backend is None:
             raise CrewRunError(f"{w.name}: {why}")

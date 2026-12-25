@@ -36,7 +36,7 @@ MAKER = {"card": "haiku", "three": "sonnet", "manim": "sonnet", "gemini_image": 
          "antigravity_image": "gemini", "openai_image": "chatgpt", "codex_image": "chatgpt",
          "omni_clip": "gemini"}
 
-_NUM = re.compile(r"(\d[\d,]*\.?\d*)")
+_NUM = re.compile(r"(?<!\w)([-\u2212]?\d[\d,]*\.?\d*)")
 
 
 def first_number(text: str) -> float | None:
@@ -44,7 +44,7 @@ def first_number(text: str) -> float | None:
     if not m:
         return None
     try:
-        return float(m.group(1).replace(",", ""))
+        return float(m.group(1).replace(",", "").replace("\u2212", "-"))
     except ValueError:
         return None
 
