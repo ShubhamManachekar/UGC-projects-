@@ -60,3 +60,22 @@ visuals:
   style: "clean modern editorial illustration, bold shapes, high contrast, no text"
   look: ""                  # named lighting instead of "realistic": neon_night | golden_hour |
                             # studio_product | paper_craft | documentary (see visuals/look.py)
+
+# Crew members that run on your own sign-ins (`ugc crew-status`). Off until the PC tests pass.
+# opus/sonnet/haiku: Claude Code (`claude -p`) on your Claude plan; chatgpt: OpenAI Codex
+# (`codex exec`) on your ChatGPT plan; gemini: Google Antigravity (`agy -p`) on your Google AI
+# plan. prefer: signin drops API keys from those tools' environment so the plans are used.
+crew_signin:
+  enabled: false
+  prefer: signin            # signin | api
+  timeout_sec: 600
+  max_redos: 1              # times the lead can send a job back to the same member
+  claude_bin: claude
+  codex_bin: codex
+  agy_bin: agy
+  # Pictures on your sign-ins, no key: Antigravity (`antigravity_image`, PC test ~100 s and ~1%
+  # of the five-hour limit) and Codex (`codex_image`, PC test ~2 min; a picture counts as about
+  # 3 to 5 text turns of your ChatGPT plan's Codex limits).
+  picture_timeout_sec: 300
+  agy_picture_args: []      # extra flags your PC test needed to save the file, if any
+  codex_picture_args: []

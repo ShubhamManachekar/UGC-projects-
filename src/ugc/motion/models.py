@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 Renderer = Literal["three", "manim"]
 
-THREE_KINDS = ("windows", "debris", "bars")      # code-drawn 3D (reel 16 style)
+THREE_KINDS = ("windows", "debris", "bars", "stage")   # code-drawn 3D; stage = lit set (reel 22)
 MANIM_KINDS = ("counter", "bars", "steps")       # animated numbers, charts and diagrams
 
 
@@ -31,6 +31,7 @@ class MotionScene(BaseModel):
     height: int = 1920
     fps: int = 30
     palette: MotionPalette = Field(default_factory=MotionPalette)
+    flat_background: bool = False   # plain palette.bg behind the scene, so it can be keyed out
 
     def kinds(self) -> tuple[str, ...]:
         return THREE_KINDS if self.renderer == "three" else MANIM_KINDS

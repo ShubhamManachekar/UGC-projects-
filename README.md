@@ -159,6 +159,30 @@ In a script, a motion beat carries its scene:
 In b-roll the scene renders at 1280x720 for the panel; if a renderer isn't installed the beat gets a
 free card instead.
 
+## Director: tools, camera moves and the crew
+The director picks, for every shot, the tool that makes it (title card, Three.js, Manim, your
+footage or picture, or a paid picture or clip when one is set up), what is layered on top (a Manim
+counter over a picture), the camera move with its timing and easing (push in, pull out, pan, tilt,
+orbit, parallax, handheld), the transition (cut, wipe, light sweep, whip, fade) and the named
+technique shown on a small card. It only picks tools that run on this machine; anything else falls
+back along a chain that ends at a free card, and the plan says so.
+
+```
+ugc plan-shots examples/director_demo.yaml --music my_beat.wav --render out/preview.mp4
+ugc render-shots content/shot_plan.json --out out/video.mp4
+ugc crew-status
+```
+
+With `--genre story` (or `music`) no technique or step cards are drawn, so a story keeps its
+spell; explainers and technique videos name each technique on screen. With `--music` the cuts snap to the beat (librosa when installed: `pip install -e '.[beats]'`).
+A beat's `broll` can be a folder of pictures (`0_back.png`, `1_mid.png`, `2_front.png`): they become
+layers that move at different speeds. `python examples/make_demo_art.py` draws two such sets for the
+demo, and Three.js has a lit set (`kind: stage`) with a glowing core that lights the stone around it.
+The plan is plain JSON, described in [docs/shot-plan.md](docs/shot-plan.md). With `--crew`, Opus
+rewrites the plan and Sonnet, Haiku, Gemini and ChatGPT fill in the parts that suit them, through
+your own sign-ins on your PC: see [docs/crew-signin.md](docs/crew-signin.md). It is off until
+switched on.
+
 ## Script gate and post files
 `ugc validate-script script.json --brief "..."` checks a directed script before anything is made:
 90-second cap, beat lengths, every visual (`screen`, `slide`, `photo`, `clip`) names the `claim` it
@@ -179,6 +203,7 @@ loudness, music licence) on every `ugc edit`, `ugc crew` and `ugc lyric-video` r
 | Claude | `ANTHROPIC_API_KEY` | `ant auth login` (Claude Console). Claude.ai subscription logins are not allowed for third-party apps. |
 | Gemini | `GEMINI_API_KEY` | Google OAuth via Application Default Credentials (`pip install -e '.[google]'`, then `gcloud auth application-default login --client-id-file=client_secret.json --scopes=...`, see `.env.example`). |
 | OpenAI | `OPENAI_API_KEY` | None for the API. "Sign in with ChatGPT" covers Codex only. |
+| Crew and pictures on your PC | as above | Claude Code, Codex and Antigravity with your own plans; Gemini pictures through Antigravity with no key ([docs/crew-signin.md](docs/crew-signin.md)); off by default. |
 
 `ugc doctor` shows which one each service is using. Keys go in `.env`, tokens stay in each
 tool's own store; nothing is written to the repo.

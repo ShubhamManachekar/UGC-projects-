@@ -1,0 +1,37 @@
+# A short demo for the director: it picks a tool, layers and a camera move for each beat.
+#   python examples/make_demo_art.py          # draws the picture layers into content/demo_art/
+#   ugc plan-shots examples/director_demo.yaml --music my_beat.wav --render out/preview.mp4
+# Without the pictures, those beats fall back to free title cards.
+title: Why your edit feels flat
+template: talking_head
+beats:
+  - kind: hook
+    vo: Your edit feels flat because the light never moves.
+    on_screen: Light sells the shot
+  - kind: item
+    vo: First, push in on what matters.
+    on_screen: Push in on what matters
+    broll: content/demo_art/valley
+  - kind: item
+    vo: Second, give a flat picture 2 layers of depth.
+    on_screen: 2 layers of depth
+    broll: content/demo_art/city
+  - kind: item
+    vo: Third, cut on the beat, not between it.
+    on_screen: Cut on the beat
+    visual: motion
+    claim: Cuts that land on the beat feel intentional
+    visual_proof: The three steps, drawn as a diagram
+    motion: {renderer: manim, kind: steps, labels: [Find the beat, Snap the cut, Check it]}
+  - kind: payoff
+    vo: Same story, now it moves.
+    on_screen: Now it moves
+    visual: motion
+    claim: Every shot now moves
+    visual_proof: Bars rising while the camera circles them
+    motion: {renderer: three, kind: bars, values: [2, 3, 5, 8]}
+  - kind: cta
+    vo: Follow for part two.
+    on_screen: Follow for part two
+    shot: tilt up to the sky
+    broll: content/demo_art/valley

@@ -40,7 +40,7 @@ def render_three(spec: MotionScene, out: Path) -> Path:
         js_spec = {"kind": spec.kind, "width": spec.width, "height": spec.height, "fps": spec.fps,
                    "duration": spec.duration_sec, "title": spec.title, "subtitle": spec.subtitle,
                    "values": spec.values, "labels": spec.labels,
-                   "palette": spec.palette.model_dump()}
+                   "palette": spec.palette.model_dump(), "flat_bg": spec.flat_background}
         (work / "spec.json").write_text(json.dumps(js_spec), encoding="utf-8")
         proc = subprocess.run([shutil.which("node"), str(SCRIPT), str(work / "spec.json"),
                                str(work / "frames")], cwd=JS_DIR, capture_output=True, text=True,
