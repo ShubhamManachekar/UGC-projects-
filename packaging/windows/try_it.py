@@ -1,13 +1,16 @@
 """Installs the finished installer on a Windows PC and uses it the way a person would.
 
-    python try_it.py UGC-studio-1.2.3-setup.exe results
+    python try_it.py UGC-studio-1.2.3-setup.exe results [--before OLDER-setup.exe] [--blender blender.msi]
 
+`--before` also puts the new version over that one, the way an update goes. `--blender` also installs
+Blender as people get it from blender.org, and draws in 3D with it.
 It needs only the installer: no copy of the project, and the app gets a PATH without Python, Node
 or ffmpeg. Edge is driven with Selenium. Run it on a throw-away machine: it installs, updates and
 uninstalls the app, and makes a pretend older setup in C:\\ugc.
 """
 from __future__ import annotations
 
+import argparse
 import ctypes
 import hashlib
 import json
@@ -25,7 +28,13 @@ from selenium import webdriver
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 
-SETUP, OUT = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
+_ap = argparse.ArgumentParser()
+_ap.add_argument("setup", type=Path)
+_ap.add_argument("out", type=Path)
+_ap.add_argument("--before", type=Path)
+_ap.add_argument("--blender", type=Path)
+ARGS = _ap.parse_args()
+SETUP, OUT = ARGS.setup.resolve(), ARGS.out.resolve()
 LOCAL = Path(os.environ["LOCALAPPDATA"])
 WINDOWS = Path(os.environ["WINDIR"])
 KEY = r"Software\UGC studio"
@@ -54,9 +63,9 @@ def bare_env(**more: str) -> dict[str, str]:
     return {**env, "UGC_NO_BROWSER": "1", **more}
 
 
-def install(*args: str, timeout: int = 600) -> int:
+def install(*args: str, timeout: int = 600, setup: Path = SETUP) -> int:
     log = OUT / f"setup-{len(list(OUT.glob('setup-*.log'))) + 1}.log"
-    return subprocess.run([str(SETUP), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", f"/LOG={log}", *args],
+    return subprocess.run([str(setup), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", f"/LOG={log}", *args],
                           env=bare_env(), timeout=timeout, check=False).returncode
 
 
@@ -237,7 +246,7 @@ def ink_width(app: Path, words: str) -> int:
 
 # ── the tries ─────────────────────────────────────────────────────────────────
 
-def an_older_setup_is_found_and_left_alone() -> None:
+def _older_copy() -> Path:
     """A PC that already runs the project from C:\\ugc, with a video and a keys file."""
     server = OLD / "src/ugc/app/server.py"
     video = OLD / "content/videos/raat-ki-train-abc123"
@@ -245,6 +254,11 @@ def an_older_setup_is_found_and_left_alone() -> None:
                        (video / "video.json", json.dumps({"id": video.name, "title": "रात की ट्रेन", "brief": "पुराना वीडियो"}, ensure_ascii=False))):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
+    return video
+
+
+def an_older_setup_is_found_and_left_alone() -> None:
+    _older_copy()
     before = fingerprint(OLD)
     check("installs without asking for an administrator's folder", install() == 0)
     app = LOCAL / "Programs" / "UGC studio"
@@ -440,6 +454,132 @@ def an_update_keeps_everything() -> None:
     check("nothing keeps running when the icon is killed", run.gone(), programs(APP))
 
 
+def the_version_before_becomes_this_one() -> None:
+    """The version people have now, with a video made in it, then this one opened over it."""
+    if ARGS.before is None:
+        print("not tried: no older installer was given")
+        return
+    _older_copy()
+    app = LOCAL / "Programs" / "UGC studio"
+    check("the version before installs", install(setup=ARGS.before.resolve()) == 0 and registry("Home") == str(OLD))
+    was = json.loads((app / "app/packaged.json").read_text(encoding="utf-8"))["version"]
+    run = Running(app, OLD)
+    page = Browser(run.link)
+    try:
+        vid = page.ask("videos", "POST", {"brief": "पिछले वर्ज़न का वीडियो", "style": "pictures"})["id"]
+        page.ask(f"videos/{vid}/paste", "POST", {"text": "[पुराना] यह पिछले वर्ज़न में बना।\n\n[नया] यह नए में भी दिखना चाहिए।"})
+        for shot in range(2):
+            page.ask(f"videos/{vid}/shots/{shot}", "PATCH", {"tool": "card"})
+        page.ask(f"videos/{vid}", "PATCH", {"shots_ok": True})
+        job = page.job(page.ask(f"videos/{vid}/run", "POST", {"step": "render", "options": {}}))
+        check(f"a video made in {was}", job["state"] == "done", job.get("error"))
+    finally:
+        page.web.quit()
+    check("while the app is open, the installer stops and changes nothing",
+          install() != 0 and json.loads((app / "app/packaged.json").read_text(encoding="utf-8"))["version"] == was)
+    run.quit()
+    before = fingerprint(OLD)
+    check("this version installs over it", install() == 0)
+    now = json.loads((app / "app/packaged.json").read_text(encoding="utf-8"))["version"]
+    check("it is the new version, in the same place", now != was and now in SETUP.name, f"{was} -> {now}")
+    check("the videos folder is still the same one", registry("Home") == str(OLD), registry("Home"))
+    check("every video, picture and key is as it was", fingerprint(OLD) == before, set(fingerprint(OLD).items()) ^ set(before.items()))
+    run = Running(app, OLD)
+    page = Browser(run.link)
+    try:
+        page.find(".video-list strong", "पिछले वर्ज़न का वीडियो")
+        page.find(".video-list strong", "रात की ट्रेन")
+        page.picture("6-after-the-update")
+        page.web.get(page.web.current_url.split("#")[0] + f"#/v/{vid}/preview")
+        played = wait_for(lambda: page.web.execute_script("const v = document.querySelector('.frame.film video'); return v && v.readyState >= 1 && v.duration"), 30)
+        check("its videos are listed and still play", played, played)
+        rows = {r["id"]: r for r in page.ask("services")}
+        check("the keys still work", rows["openai"]["state"] == "ready")
+        _mascot_and_3d(page, app)
+        check("no errors on these pages", not page.errors(), page.errors())
+    finally:
+        page.web.quit()
+    check("closing the app also ends Blender", run.quit() == 0 and run.gone() and "blender.exe" not in _tasks(), programs(app))
+    check("the updated app uninstalls whole", uninstall(app) == 0 and not app.exists())
+    after = fingerprint(OLD)
+    kept = {k: v for k, v in before.items() if k == ".env" or k.startswith(("content/videos/", "src/"))}
+    check("its videos and keys stay", kept and all(after.get(k) == v for k, v in kept.items()), [k for k, v in kept.items() if after.get(k) != v])
+    shutil.rmtree(OLD)
+
+
+def _mascot_and_3d(page: Browser, app: Path) -> None:
+    rows = {r["id"]: r for r in page.ask("services")}
+    check("the mascot's pictures and Blender are missing at first, and it says how to get them",
+          rows["mascot"]["state"] == rows["blender"]["state"] == "missing" and "blender.org" in rows["blender"]["fix"]
+          and "zip" in rows["mascot"]["fix"], (rows["mascot"]["fix"], rows["blender"]["fix"]))
+
+    # A stand-in pack, made of one feeling, with the picture library that came with the app.
+    pack = OUT.parent / "जुगनू pack.zip"
+    code = """import io, sys, zipfile
+from PIL import Image, ImageDraw
+z = zipfile.ZipFile(sys.argv[1], "w")
+for kind in [f"in_{i:02d}" for i in range(1, 11)] + [f"hold_{i:02d}" for i in range(1, 9)]:
+    for folder, mode, back, ink in (("frames", "RGBA", (0, 0, 0, 0), (250, 190, 40, 255)), ("normals", "RGB", (128, 128, 255), (150, 128, 240))):
+        im = Image.new(mode, (720, 900), back)
+        ImageDraw.Draw(im).ellipse((210, 300, 510, 833), fill=ink)
+        out = io.BytesIO()
+        im.save(out, "PNG")
+        z.writestr(f"{folder}/curious/{kind}.png", out.getvalue())
+z.close()
+"""
+    subprocess.run([str(app / "python/python.exe"), "-X", "utf8", "-c", code, str(pack)], check=True)
+    page.web.get(page.web.current_url.split("#")[0] + "#/tools")
+    page.find("button", "Add the pack", 90)
+    page.web.find_element(By.CSS_SELECTOR, "input[type=file][accept='.zip']").send_keys(str(pack))
+    page.find("button", "Add a newer pack", 60)
+    check("the mascot's pack goes in with the button", {r["id"]: r for r in page.ask("services")}["mascot"]["state"] == "ready")
+    vid = page.ask("videos", "POST", {"brief": "जुगनू", "style": "pictures"})["id"]
+    page.ask(f"videos/{vid}/paste", "POST", {"text": "[340 वीडियो] एक हफ़्ते में 340 वीडियो।\n\n[फॉलो] अगले भाग के लिए फॉलो करो।"})
+    page.ask(f"videos/{vid}/shots/0", "PATCH", {"tool": "three", "guide": "right", "emotion": "curious", "emotion_to": "none"})
+    page.ask(f"videos/{vid}/shots/1", "PATCH", {"tool": "card"})
+    view = page.ask(f"videos/{vid}", "PATCH", {"shots_ok": True})
+    job = page.job(page.ask(f"videos/{vid}/run", "POST", {"step": "render", "options": {}}))
+    check("a video with the mascot in front of a picture", view["shots"][0]["stage"]["on"] and job["state"] == "done",
+          job.get("error") or view["shots"][0]["stage"])
+    look_at(app, Path(page.ask(f"videos/{vid}")["takes"][0]["folder"]) / "final.mp4", "video-mascot")
+
+    if ARGS.blender is None:
+        print("not tried: 3D sets, because no Blender installer was given")
+        return
+    log = OUT / "blender-setup.log"
+    code = subprocess.run(["msiexec", "/i", str(ARGS.blender.resolve()), "/qn", "/norestart", "/l*", str(log)], check=False, timeout=900).returncode
+    check("Blender's own installer runs", code == 0, code)
+    blender = {r["id"]: r for r in page.ask("services?fresh=1")}["blender"]
+    check("the app finds Blender by itself, without a restart", blender["state"] == "ready", blender["how"] or blender["fix"])
+    page.web.refresh()
+    page.find("h2", "On this PC", 90)
+    page.picture("7-tools-with-blender")
+    vid = page.ask("videos", "POST", {"brief": "होटल का कमरा", "style": "pictures"})["id"]
+    page.ask(f"videos/{vid}/paste", "POST", {"text": "[कमरा नंबर 13] यह कमरा कभी खाली नहीं रहता।\n\n[फॉलो] अगले भाग के लिए फॉलो करो।"})
+    page.ask(f"videos/{vid}/shots/0", "PATCH", {"tool": "blender", "set": "hotel_room", "emotion": "scared", "move": "push_in"})
+    page.ask(f"videos/{vid}/shots/1", "PATCH", {"tool": "card"})
+    folder = OLD / "content/videos" / vid / "stage"
+    for what, limit in (("look", 600), ("preview", 1200)):
+        began = time.monotonic()
+        job = page.job(page.ask(f"videos/{vid}/run", "POST", {"step": "stage", "options": {"what": what, "shot": 0}}), limit)
+        stage = page.ask(f"videos/{vid}")["shots"][0]["stage"]
+        check({"look": "a quick look at a 3D room", "preview": "a small moving 3D preview"}[what], job["state"] == "done" and stage.get(what),
+              f"{time.monotonic() - began:.0f} s; {job.get('error') or stage.get('full_time')}")
+    for made in folder.glob("*.*"):
+        if made.suffix in (".jpg", ".mp4"):
+            shutil.copy(made, OUT / f"3d-{'look' if made.suffix == '.jpg' else 'preview'}{made.suffix}")
+    clip = OUT / "3d-preview.mp4"
+    if clip.is_file():
+        print("the preview is", look_at(app, clip, "3d-preview-sheet"))
+    page.web.get(page.web.current_url.split("#")[0] + f"#/v/{vid}/shots")
+    page.find(".stage-looks", seconds=30)
+    time.sleep(2)
+    page.picture("8-3d-shot")
+    # The app is closed while the real render is under way.
+    page.ask(f"videos/{vid}/run", "POST", {"step": "stage", "options": {"what": "full", "shot": 0}})
+    check("the real render starts", wait_for(lambda: "blender.exe" in _tasks(), 60, 1))
+
+
 def trouble_is_explained() -> None:
     proc = subprocess.run([str(APP / "UGC studio.exe")], env=bare_env(UGC_HOME=r"Q:\not there"), check=False, timeout=60)
     log = (LOCAL / "UGC studio/log.txt").read_text(encoding="utf-8")
@@ -461,8 +601,12 @@ def your_browser_opens() -> None:
     check("and closes", code == 0 and wait_for(lambda: not programs(APP), 15) is not None)
 
 
+def _tasks() -> str:
+    return subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True, check=False).stdout.lower()
+
+
 def _browsers() -> int:
-    said = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True, check=False).stdout.lower()
+    said = _tasks()
     return sum(said.count(f'"{b}.exe"') for b in ("msedge", "chrome", "firefox", "iexplore"))
 
 
@@ -479,7 +623,7 @@ def main() -> int:
         found = shutil.which(name, path=bare_env()["PATH"])
         check(f"this PC has no {name} the app could use", not found, found or "")
     for step in (an_older_setup_is_found_and_left_alone, everything_from_start_to_finish, an_update_keeps_everything,
-                 trouble_is_explained, your_browser_opens, uninstalling_keeps_your_videos):
+                 trouble_is_explained, your_browser_opens, uninstalling_keeps_your_videos, the_version_before_becomes_this_one):
         print(f"\n== {step.__name__.replace('_', ' ')}", flush=True)
         try:
             step()

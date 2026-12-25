@@ -25,6 +25,8 @@ A PC with **Smart App Control** on refuses unsigned apps outright, and there thi
 | Python, ffmpeg, Node with Three.js, Manim | Yes, private to the app | Tools says to run the installer again |
 | Gemini, ChatGPT and Claude accounts | No. Each company's own tool signs in and keeps the credentials | Tools shows how to install it, then **Connect** |
 | Services with a key | No. Your keys file is in your videos folder | Tools shows "No key yet"; every free step still works |
+| Blender, for the 3D sets | No. It's a separate free program from blender.org | Tools says how to get it; the director uses the other free tools |
+| The mascot's ready-made pictures | No. They come as a zip, the mascot pack | Tools has **Add the pack** |
 | Caption listener (faster-whisper) | No | Captions are timed from the script |
 | The `ugc` commands (`ugc run`, trends, posting) | No | Use a copy of the project |
 
@@ -36,7 +38,7 @@ A PC with **Smart App Control** on refuses unsigned apps outright, and there thi
 | Videos, keys, switches | the folder you picked: `content\` and `.env` |
 | What it said last time, if something fails | `%LOCALAPPDATA%\UGC studio\log.txt` |
 
-**Update:** open a newer installer; it replaces the app and keeps your folder. "Look for a newer
+**Update:** close the app and open a newer installer; it replaces the app and keeps your folder. "Look for a newer
 version" in the icon's menu opens the releases page. The app never downloads anything by itself.
 **Remove:** Settings, Apps, UGC studio. Your videos folder stays.
 
@@ -45,7 +47,9 @@ version" in the icon's menu opens the releases page. The app never downloads any
 `.github/workflows/windows-app.yml` builds it on Windows for every pull request that changes the app,
 runs the project's tests with the parts that ship, and then uses the finished installer on two fresh
 machines that have no copy of the project (`packaging/windows/try_it.py`): it installs, clicks
-through a Hindi video, makes videos with every free tool, updates, and uninstalls. Sign-ins and
+through a Hindi video, makes videos with every free tool, updates, and uninstalls. It also goes over the
+version before (`BEFORE` in the workflow; change it when a new version is out), adds a mascot pack, and
+on one machine installs Blender from blender.org and draws a small 3D preview. Sign-ins and
 AI pictures can't be tested there, because they need your accounts.
 
 | File in `packaging/windows/` | What it does |

@@ -9,6 +9,7 @@ on:
     types: [opened, synchronize, reopened, labeled]
     paths: [".github/workflows/windows-app.yml", "packaging/windows/**", "src/**", "config/**", "examples/**", "pyproject.toml"]
   workflow_dispatch:
+  push: {branches: [feat/windows-0.2.0]}   # TEMPORARY
 permissions:
   contents: read
 concurrency:
@@ -17,6 +18,8 @@ concurrency:
 env:
   # A test build travels between these jobs in the cache, because anyone can download an artifact.
   BUILD: windows-app-${{ github.run_id }}
+  # The version people may have now (0.1.1). The new installer is also tried over this one.
+  BEFORE: 8f16e36a05223f4dafd622676fd7afd54142713f
 jobs:
   build:
     runs-on: windows-2025
@@ -27,8 +30,13 @@ jobs:
         with: {python-version: "3.14"}
       - name: Build the installer
         run: python packaging/windows/build.py
+      - uses: actions/checkout@v5
+        with: {ref: "${{ env.BEFORE }}", path: before}
+      - name: Build the version before it
+        run: python before/packaging/windows/build.py --cache build/windows-downloads
       - run: |
-          mkdir hand-over
+          mkdir hand-over, hand-over/before
+          copy before\dist\*.exe hand-over/before
           copy dist\*.exe, dist\*.sha256, packaging\windows\try_it.py, packaging\windows\try-requirements.txt hand-over
       - uses: actions/cache/save@v4
         with: {path: hand-over, key: "${{ env.BUILD }}"}
@@ -63,16 +71,44 @@ jobs:
       matrix:
         os: [windows-2025, windows-2022]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/cache/restore@v4
         with: {path: hand-over, key: "${{ env.BUILD }}", fail-on-cache-miss: true}
       - uses: actions/setup-python@v6
         with: {python-version: "3.14"}
       - run: python -m pip install -q --disable-pip-version-check --require-hashes -r hand-over/try-requirements.txt
+      - name: Get the newest Blender from blender.org, as people do
+        if: matrix.os == 'windows-2025'
+        shell: pwsh
+        run: |
+          $site = "https://download.blender.org/release/"
+          $line = [regex]::Matches((Invoke-WebRequest $site).Content, 'Blender(\d+\.\d+)/') | ForEach-Object { [version]$_.Groups[1].Value } | Sort-Object | Select-Object -Last 1
+          $page = (Invoke-WebRequest "${site}Blender$line/").Content
+          $last = [regex]::Matches($page, 'blender-(\d+\.\d+\.\d+)-windows-x64\.msi') | ForEach-Object { [version]$_.Groups[1].Value } | Sort-Object | Select-Object -Last 1
+          $name = "blender-$last-windows-x64.msi"
+          curl.exe -fsSL -o $name "${site}Blender$line/$name"
+          $sums = (curl.exe -fsSL "${site}Blender$line/blender-$last.sha256") -join "`n"
+          $hash = (Get-FileHash $name).Hash.ToLower()
+          if ($sums -notmatch "$hash\s+\*?$([regex]::Escape($name))") { throw "$name isn't the file blender.org lists" }
+          Write-Host "$name, $((Get-Item $name).Length / 1MB) MB, SHA-256 $hash"
+          "BLENDER=--blender=$((Get-Item $name).FullName)" >> $env:GITHUB_ENV
       - name: Install it, make videos, update it, uninstall it
         shell: pwsh
-        run: python -X utf8 -u hand-over/try_it.py (Get-ChildItem hand-over/*-setup.exe).FullName results
+        run: >-
+          python -X utf8 -u hand-over/try_it.py (Get-ChildItem hand-over/*-setup.exe).FullName results
+          --before (Get-ChildItem hand-over/before/*-setup.exe).FullName $env:BLENDER
+      - name: TEMPORARY pictures in the log
+        if: always()
+        shell: pwsh
+        run: |
+          python -m pip install -q pillow
+          python -X utf8 -c "import base64,io,pathlib;from PIL import Image
+          for n in ('6-after-the-update.png','7-tools-with-blender.png','8-3d-shot.png','video-mascot.jpg','3d-look.jpg','3d-preview-sheet.jpg'):
+              p=pathlib.Path('results',n)
+              if p.is_file():
+                  im=Image.open(p).convert('RGB');im.thumbnail((1100,1100));b=io.BytesIO();im.save(b,'JPEG',quality=70)
+                  print('@@PIC',n,base64.b64encode(b.getvalue()).decode())"
       - uses: actions/upload-artifact@v5
         if: always()
         with:
