@@ -44,6 +44,20 @@ def test_three_scenes_render(tmp_path, kind):
     assert check_delivery(out, target_sec=1.0)[0].status == "pass"
 
 
+@pytest.mark.skipif(READY["three"] is not None, reason=str(READY["three"]))
+def test_a_hindi_title_is_drawn_with_a_font_that_has_the_letters(tmp_path, monkeypatch):
+    from ugc.motion import three
+
+    seen = []
+    real = three.media.run_ffmpeg
+    monkeypatch.setattr(three.media, "run_ffmpeg", lambda args, **kw: seen.append(args) or real(args, **kw))
+    out = render_motion(MotionScene(renderer="three", kind="windows", title="ट्रेन के लिए", subtitle="3:33",
+                                    duration_sec=1.0), tmp_path / "hindi.mp4")
+    words = seen[0][seen[0].index("-vf") + 1]
+    assert words.count("fontfile=font.ttf") == 2
+    assert check_delivery(out, target_sec=1.0)[0].status == "pass"
+
+
 @pytest.mark.skipif(READY["manim"] is not None, reason=str(READY["manim"]))
 @pytest.mark.parametrize("kind", MANIM_KINDS)
 def test_manim_scenes_render(tmp_path, kind):

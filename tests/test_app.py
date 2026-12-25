@@ -12,6 +12,7 @@ import types
 from pathlib import Path
 
 import pytest
+import requests
 from typer.testing import CliRunner
 
 from ugc import auth, config
@@ -201,6 +202,57 @@ def test_steps_read_the_keys_file_afresh(monkeypatch):
     monkeypatch.setenv("OTHER", "set by hand")
     env = jobs.child_env()
     assert "OPENAI_API_KEY" not in env and env["OTHER"] == "set by hand" and env["PYTHONUTF8"] == "1"
+    assert env["NO_GCE_CHECK"] == "true" and "NO_GCE_CHECK" not in jobs.os.environ      # the app, not the commands
+
+
+def test_the_windows_app_keeps_your_things_in_their_own_folder(tmp_path, monkeypatch):
+    home = tmp_path / "मेरे वीडियो"
+    monkeypatch.setenv("UGC_HOME", str(home))
+    monkeypatch.setenv("UGC_WORKSPACE", "content")
+    assert config.env_file() == home / ".env" and videos.root() == home / "content" / "videos"
+    monkeypatch.delenv("UGC_HOME")
+    assert config.env_file() == config.ROOT / ".env"
+
+
+def test_the_windows_app_gives_no_advice_for_a_terminal(monkeypatch):
+    monkeypatch.setattr(config, "PACKAGED", True)
+    monkeypatch.setattr(services.importlib.util, "find_spec", lambda _name: None)
+    monkeypatch.setattr(services, "_motion", lambda: [services._row("three", "3D", "tool", services.MISSING, "", fix="run `npm install`")])
+    found = {r["id"]: r for r in services.collect()}
+    assert "installer again" in found["three"]["fix"] and "isn't in the Windows app" in found["whisper"]["fix"]
+    assert "elevenlabs" not in found                          # only `ugc run` uses it
+
+
+# ── the launcher of the Windows app ───────────────────────────────────────────
+
+def launched(tmp_path, **env):
+    """`python -m ugc.app.desktop`, as the launcher starts it."""
+    return subprocess.Popen([*jobs.python(), "ugc.app.desktop"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE, text=True, encoding="utf-8", cwd=tmp_path,
+                            env={**jobs.child_env(), "UGC_HOME": str(tmp_path / "home"), "UGC_WORKSPACE": "content",
+                                 "UGC_NO_BROWSER": "1", **env})
+
+
+@pytest.mark.parametrize("goodbye", ["close\n", ""])           # told to close, or the launcher is gone
+def test_the_launcher_opens_and_closes_the_app(tmp_path, goodbye):
+    proc = launched(tmp_path)
+    said = proc.stdout.readline()
+    note = tmp_path / "home" / "content" / ".app.json"
+    assert said.startswith("open http://127.0.0.1:") and json.loads(note.read_text())["link"] == said.split()[1]
+    with requests.Session() as page:                            # what it starts must not wait for the launcher
+        page.trust_env = False
+        assert page.get(said.split()[1], timeout=10).status_code == 200
+        assert page.get(said.split()[1].split("/open")[0] + "/api/services", timeout=100).status_code == 200
+    second = launched(tmp_path)
+    assert second.communicate(timeout=30)[0].strip() == said.strip() and second.returncode == 3
+    _, trouble = proc.communicate(goodbye, timeout=30)
+    assert proc.returncode == 0 and not note.exists(), trouble
+
+
+def test_the_launcher_hears_why_the_app_cannot_start(tmp_path):
+    (tmp_path / "home").write_text("a file, not a folder")
+    out, _ = launched(tmp_path).communicate(timeout=30)
+    assert out.startswith("error The folder for your videos can't be used:") and out.count("\n") == 1
 
 
 # ── videos and scripts ────────────────────────────────────────────────────────

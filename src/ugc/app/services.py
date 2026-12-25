@@ -35,6 +35,12 @@ _KEYS = [
 ]
 
 
+_REPAIR = "It's part of this app, but it doesn't start. Run the UGC studio installer again to put it back."
+_IN_THE_APP = {
+    **dict.fromkeys(("ffmpeg", "three", "manim", "tool:card", "tool:three", "tool:manim"), _REPAIR),
+    "whisper": "This isn't in the Windows app. Captions on your own clip are timed from your script instead."}
+
+
 def _row(id_: str, name: str, group: str, state: str, use: str, *, how: str = "", cost: str = "",
          fix: str = "", needed: bool = False) -> dict[str, Any]:
     return {"id": id_, "name": name, "group": group, "state": state, "use": use, "how": how,
@@ -57,6 +63,11 @@ def collect() -> list[dict[str, Any]]:
                      "Listens to your clip so captions match your words", cost="Free",
                      fix="In the project folder: `pip install -e \".[captions]\"`"))
     rows += _motion() + _director()
+    if config.PACKAGED:                          # no terminal, and no `ugc run`, in the Windows app
+        for row in rows:
+            if row["fix"] and (row["group"] == "tool" or row["id"].startswith("tool:")):
+                row["fix"] = _IN_THE_APP.get(row["id"], row["fix"])
+        return rows
     for id_, name, use, names in _KEYS:
         have = all(config.env(k) for k in names)
         rows.append(_row(id_, name, "other", READY if have else NEEDS, use, cost="Its own account",
@@ -112,11 +123,12 @@ def tool_status(rows: list[dict[str, Any]]) -> dict[str, str | None]:
     return {r["id"][5:]: r["fix"] or None for r in rows if r["group"] == "director"}
 
 
-def fresh(timeout: float = 60) -> list[dict[str, Any]]:
-    """Look again in a new process, which reads `.env` from scratch."""
-    from .jobs import child_env
+def fresh(timeout: float = 180) -> list[dict[str, Any]]:
+    """Look again in a new process, which reads `.env` from scratch. The first time after an install is
+    slow, because Windows checks every file of Manim as it is opened."""
+    from .jobs import child_env, python
 
-    out = subprocess.run([sys.executable, "-m", "ugc.app.services"], capture_output=True, text=True,
+    out = subprocess.run([*python(), "ugc.app.services"], capture_output=True, text=True,
                          encoding="utf-8", timeout=timeout, check=False, env=child_env())
     try:
         return json.loads(out.stdout.strip().splitlines()[-1])

@@ -28,7 +28,7 @@ def _secrets() -> list[str]:
     """Key values this process was started with, and those in the keys file as it is now: a key
     added while the app is open is only known to the steps it runs."""
     found = [v for n, v in os.environ.items() if v and _SECRET_NAME.search(n)]
-    path = config.ROOT / ".env"
+    path = config.env_file()
     if path.is_file():
         found += _file_secrets(str(path), path.stat().st_mtime)
     return sorted((v for v in found if len(v) >= 6), key=len, reverse=True)
