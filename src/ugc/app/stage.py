@@ -151,6 +151,8 @@ def describe(video: videos.Video, script_hash: str, plan: ShotPlan, i: int, pick
     for what in WHAT:
         shot = shot_of(video, script_hash, plan, i, what)
         path = shown(video, shot)
+        if not path.is_file() and shot.result.is_file():     # the same scene was rendered for another video
+            show(video, shot)
         if path.is_file():
             out[what] = url(path)
         if what != "look":

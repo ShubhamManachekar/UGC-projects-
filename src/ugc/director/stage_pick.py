@@ -9,7 +9,7 @@ from __future__ import annotations
 from ..direction.models import Beat, BeatKind
 from ..stage3d import catalog, cutout
 from ..stage3d.models import StageScene
-from .plan import Camera, Layer
+from .plan import Camera, Layer, PlannedShot
 
 # What the rule-based director would use only for want of something better.
 _FILLERS = ("card", "three", "antigravity_image")
@@ -92,6 +92,14 @@ def with_move(scene: StageScene | None, camera: Camera | None) -> StageScene:
     if camera and catalog.PLAIN_MOVE.get(scene.camera, scene.camera) != camera.move:
         return scene.model_copy(update={"camera": camera.move})
     return scene
+
+
+def follow_set(shot: PlannedShot, before: StageScene | None) -> None:
+    """The lead writes a 3D shot's move into its set, as `brief` asks. Take it over for the shot too,
+    or the shot's old move would win."""
+    scene = shot.base.stage if shot.base.tool == "blender" else None
+    if scene and "camera" in scene.model_fields_set and (before is None or scene.camera != before.camera):
+        shot.camera = camera_of(scene)
 
 
 def technique(cam: Camera) -> tuple[str, str]:

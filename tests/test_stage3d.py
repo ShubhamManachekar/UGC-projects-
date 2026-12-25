@@ -498,6 +498,8 @@ def test_quick_look_then_the_real_one_from_the_app(app, fake):
     clip = stage_app.shown(video, stage_app.shot_of(video, code, plan, 0, "full"))
     clip.unlink()                                              # as when it was rendered by making the video
     stage_app.show_made(video, code, plan)
+    assert clip.is_file()
+    clip.unlink()                                              # as when another video has the same scene
     assert app.view(v["id"])["shots"][0]["stage"]["full"] and clip.is_file()
     changed = app.set_shot(v["id"], 0, {"light": "ghost"})["shots"][0]["stage"]
     assert "look" not in changed and not changed["finished"]
@@ -619,6 +621,18 @@ def test_tools_say_how_to_install_blender(monkeypatch):
     monkeypatch.setattr(blender, "_configured", lambda: "")
     row = next(r for r in services._stage() if r["id"] == "blender")
     assert row["state"] == services.MISSING and blender.install_command() in row["fix"]
+
+
+def test_the_leads_move_inside_a_set_is_kept():
+    draft = plan_shots(script(), status=ready("blender", "card"), genre="story")
+    plan = draft.model_copy(deep=True)
+    plan.shots[0].base.stage.camera = "vertigo"
+    plan.shots[1].camera.move = "pan_left"                    # said on the shot instead: that counts too
+    for s, d in zip(plan.shots, draft.shots, strict=True):
+        stage_pick.follow_set(s, d.base.stage)
+    out = enforce(plan, ready("blender", "card"))
+    assert [s.base.stage.camera for s in out.shots[:2]] == ["vertigo", "pan_left"]
+    assert out.shots[0].camera.move == "pull_out"
 
 
 def test_the_lead_is_told_about_the_sets_only_when_they_work():

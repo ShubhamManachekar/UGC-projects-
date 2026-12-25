@@ -90,7 +90,7 @@ def available() -> str | None:
     if named and not Path(named).is_file():
         return f"Blender isn't at {named}. Fix UGC_BLENDER or `stage3d.blender`."
     if find() is None:
-        return f"Blender is not installed. It's free. In a terminal: `{install_command()}`"
+        return f"Blender is not installed. It's free: get it from blender.org, or in a terminal: `{install_command()}`"
     if not shutil.which("ffmpeg"):
         return "ffmpeg is not installed."
     return None

@@ -80,6 +80,8 @@ def direct(script: DirectedScript, crew: Crew, *, status: dict[str, str | None] 
                                             "height": draft.height, "fps": draft.fps})
         for s in plan.shots:
             s.worker = s.worker or "opus"
+            before = next((d.base.stage for d in draft.shots if d.index == s.index), None)
+            stage_pick.follow_set(s, before)
     plan = enforce(plan, status)
     for shot in plan.shots:
         base = shot.base
