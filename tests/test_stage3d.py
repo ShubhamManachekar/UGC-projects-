@@ -243,6 +243,26 @@ def test_the_size_follows_the_graphics_card(fake, monkeypatch):
     assert render.final_quality() == "best"
 
 
+@FFMPEG
+@POSIX
+def test_a_card_that_gives_up_does_not_change_the_size(fake, monkeypatch):
+    """Else the clip that was just made wouldn't be the one the page looks for."""
+    fake(device="NVIDIA GeForce RTX 3050 (OPTIX)")
+    assert render.final_quality() == "good"
+    run = blender.run
+
+    def gives_up(job, on_event=None):
+        return run(job, lambda e: (on_event(e), "device" in e and on_event({"device": "", "why": "out of memory"})))
+
+    monkeypatch.setattr(blender, "run", gives_up)
+    render.render_clip(StageScene(set="train"), 0.2, quality="auto", width=270, height=480)
+    shot = render.shot_for(StageScene(set="train"), 0.2, "auto", width=270, height=480)
+    assert shot.quality.name == "good" and render.seconds_left(shot) == 0
+    assert render.seconds_left(render.shot_for(StageScene(set="train"), 3.0)) is not None      # timed on the processor
+    monkeypatch.setitem(config.providers(), "stage3d", {"device": "cpu"})
+    assert render.final_quality() == "fast"
+
+
 def test_the_time_is_measured_not_guessed():
     shot = render.shot_for(StageScene(set="train"), 4, "fast")
     assert render.seconds_left(shot) is None and render.in_words(None) == "not measured yet"
@@ -487,13 +507,14 @@ def test_the_mascot_can_stand_in_front_of_your_own_picture(app, tmp_path):
     assert app.view(v["id"])["shots"][0]["why"] == "You added this picture."
 
 
-def test_a_mascot_the_director_added_follows_your_picks(app, tmp_path):
+def test_a_mascot_the_director_added_follows_your_picks(app):
     from ugc.app import director
 
     v = story(app)
-    pic = tmp_path / "a.png"
-    Image.new("RGB", (108, 192), (90, 90, 90)).save(pic)
     video = videos.get(v["id"])
+    pic = video.dir / "broll" / "a.png"
+    pic.parent.mkdir(exist_ok=True)
+    Image.new("RGB", (108, 192), (90, 90, 90)).save(pic)
     script = videos.load_script(video)
     script.beats[0].broll = str(pic)                          # names Jugnu, so the director adds it
     status = ready("picture", "mascot", "card")
@@ -501,6 +522,8 @@ def test_a_mascot_the_director_added_follows_your_picks(app, tmp_path):
     def mascot():
         return [x.stage for x in director.build(video, script, status).shots[0].layers if x.tool == "mascot"]
 
+    assert mascot()
+    videos.set_picture(video, 0, pic)                          # as the Pictures step does with a made one
     assert mascot()
     app.set_shot(v["id"], 0, {"emotion": "angry", "light": "alert"})
     assert (mascot()[0].emotion, mascot()[0].light) == ("angry", "alert")

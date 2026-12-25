@@ -123,7 +123,8 @@ def build(video: videos.Video, script: DirectedScript, status: dict[str, str | N
         tool = pick.get("tool") or shot.fallback_from or shot.base.tool
         path = have.get(shot.index)
         if path is not None:
-            shot.layers = [Layer(tool="picture", source=str(path), text=beat.on_screen)]
+            shot.layers = [Layer(tool="picture", source=str(path), text=beat.on_screen),
+                           *(x for x in shot.layers if x.tool == "mascot")]
             shot.fallback_from = ""
             if not is_made_first(tool):                      # yours, so the director's reason no longer fits
                 shot.reason = "You added this picture."

@@ -158,7 +158,7 @@ def device(*, ask: bool = True) -> str:
     """The graphics card Blender renders on, or "" for the processor. Asked once, then remembered."""
     data = _speed()
     how = blender.find()
-    if how is None:
+    if how is None or _wanted_device() == "cpu":
         return ""
     if data.get("blender") != how[1] and ask:
         events = blender.run({"do": "device", "out": str(home())})
@@ -173,10 +173,12 @@ def _work(shot: Shot) -> float:
 
 
 def _remember(shot: Shot, card: str, seconds: list[float]) -> None:
+    """How long frames took, and what drew them. That can be the processor on a computer that has a
+    graphics card, so `device`, which decides the size of a video, isn't touched here."""
     if not seconds:
         return
     data = _speed()
-    data["device"] = card
+    data["drawn_by"] = card or "processor"
     middle = sorted(seconds)[len(seconds) // 2]
     points = data.setdefault("points", {}).setdefault(card or "processor", [])
     points.append([shot.scene.set, round(_work(shot), 3), round(middle, 3)])
@@ -187,7 +189,7 @@ def _remember(shot: Shot, card: str, seconds: list[float]) -> None:
 def seconds_per_frame(shot: Shot) -> float | None:
     """Worked out from the frames this computer has rendered before; None until there are some."""
     data = _speed()
-    points = (data.get("points") or {}).get(data.get("device") or "processor") or []
+    points = (data.get("points") or {}).get(data.get("drawn_by") or "processor") or []
     same = [p for p in points if p[0] == shot.scene.set] or points
     if not same:
         return None
