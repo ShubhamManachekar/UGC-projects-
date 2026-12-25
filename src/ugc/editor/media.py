@@ -16,12 +16,13 @@ def need(binary: str) -> str:
     return exe
 
 
-def run_ffmpeg(args: list[str]) -> subprocess.CompletedProcess:
-    """Run ffmpeg; raise with the tail of stderr on failure."""
+def run_ffmpeg(args: list[str], *, cwd: str | Path | None = None,
+               tail_lines: int = 12) -> subprocess.CompletedProcess:
+    """Run ffmpeg (in `cwd` if given); raise with the tail of stderr on failure."""
     proc = subprocess.run([need("ffmpeg"), "-hide_banner", "-y", *args],
-                          capture_output=True, text=True, check=False)
+                          cwd=cwd, capture_output=True, text=True, check=False)
     if proc.returncode != 0:
-        tail = "\n".join(proc.stderr.strip().splitlines()[-12:])
+        tail = "\n".join(proc.stderr.strip().splitlines()[-tail_lines:])
         raise RuntimeError(f"ffmpeg failed:\n{tail}")
     return proc
 

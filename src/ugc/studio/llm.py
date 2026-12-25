@@ -14,6 +14,7 @@ from typing import TypeVar
 from pydantic import BaseModel, ValidationError
 
 from .. import config
+from ..utils import parse_json
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -144,10 +145,3 @@ class LLM:
 def _as_list(content: list | str) -> list:
     return [{"type": "text", "text": content}] if isinstance(content, str) else list(content)
 
-
-def parse_json(text: str) -> dict:
-    t = text.strip()
-    start, end = t.find("{"), t.rfind("}")
-    if start == -1 or end == -1:
-        raise ValueError("no JSON object in reply")
-    return json.loads(t[start : end + 1])

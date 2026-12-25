@@ -1,9 +1,10 @@
-"""Shared helpers: HTTP download, polling, file naming."""
+"""Shared helpers: HTTP download, polling, file naming, JSON from model replies."""
 from __future__ import annotations
 
+import json
 import time
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 import requests
 
@@ -40,3 +41,12 @@ def item_dir(workspace: Path, item_id: str) -> Path:
     d = workspace / item_id
     d.mkdir(parents=True, exist_ok=True)
     return d
+
+
+def parse_json(text: str) -> dict:
+    """The JSON object in a model reply, ignoring code fences and any prose around it."""
+    text = text.strip()
+    start, end = text.find("{"), text.rfind("}")
+    if start == -1 or end == -1:
+        raise ValueError("Model reply held no JSON object.")
+    return json.loads(text[start : end + 1])

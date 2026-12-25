@@ -1,11 +1,10 @@
 """SQLite persistence for content items (one JSON blob per item, plus queryable columns)."""
 from __future__ import annotations
 
-import json
 import sqlite3
 import uuid
+from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Iterator
 
 from .config import workspace
 from .models import ContentItem, Status

@@ -4,8 +4,8 @@ import tempfile
 # Use an isolated workspace so tests don't touch the real content/ db.
 os.environ.setdefault("UGC_WORKSPACE", tempfile.mkdtemp(prefix="ugc_test_"))
 
-from ugc import store  # noqa: E402
-from ugc.models import ContentItem, Status, Trend  # noqa: E402
+from ugc import store
+from ugc.models import ContentItem, Status, Trend
 
 
 def test_save_get_roundtrip_and_status_query():

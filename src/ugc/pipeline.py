@@ -8,7 +8,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from . import assets as _assets  # noqa: F401  (registers asset providers)
-from . import config, publish as _publish, store, trends  # noqa: F401
+from . import config, store, trends
+from . import publish as _publish  # noqa: F401  (registers publishers)
 from .assembly import assemble
 from .models import Assets, ContentItem, Status
 from .registry import get_provider

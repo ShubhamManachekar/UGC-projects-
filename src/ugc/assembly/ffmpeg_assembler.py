@@ -43,8 +43,8 @@ def assemble(
         _run(
             [
                 "-i", str(clip),
-                "-vf", f"scale={W}:{H}:force_original_aspect_ratio=increase,"
-                       f"crop={W}:{H},fps={fps}",
+                "-vf", (f"scale={W}:{H}:force_original_aspect_ratio=increase,"
+                        f"crop={W}:{H},fps={fps}"),
                 "-c:v", "libx264", "-pix_fmt", "yuv420p", "-an", str(n),
             ]
         )

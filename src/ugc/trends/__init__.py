@@ -6,7 +6,7 @@ from ..models import Trend
 from ..registry import get_provider
 
 # Import providers so they self-register.
-from . import google_trends, youtube  # noqa: E402,F401
+from . import google_trends, youtube  # noqa: F401
 
 
 def find_trends(niche: str, limit: int = 10) -> list[Trend]:
@@ -16,7 +16,7 @@ def find_trends(niche: str, limit: int = 10) -> list[Trend]:
         provider = get_provider("trends", src)
         try:
             merged.extend(provider.fetch(niche, limit=limit))
-        except Exception as exc:  # one source failing shouldn't kill the run
+        except Exception as exc:  # noqa: BLE001 - one source failing shouldn't kill the run
             print(f"[trends] source '{src}' failed: {exc}")
     # Highest score first; stable across sources.
     merged.sort(key=lambda t: t.score, reverse=True)
