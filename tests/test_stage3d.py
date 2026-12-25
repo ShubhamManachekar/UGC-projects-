@@ -529,6 +529,7 @@ def test_a_mascot_the_director_added_follows_your_picks(app):
     assert (mascot()[0].emotion, mascot()[0].light) == ("angry", "alert")
     app.set_shot(v["id"], 0, {"guide": "none"})
     assert not mascot()
+    videos.set_picture(video, 0, None)
     assert app.view(v["id"])["shots"][0]["stage"]["kind"] == "set"           # and a 3D set doesn't mind that pick
 
 
