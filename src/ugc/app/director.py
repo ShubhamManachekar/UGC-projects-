@@ -9,11 +9,11 @@ handed to the renderer as files, so making the video itself never spends anythin
 from __future__ import annotations
 
 import importlib.util
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ..direction.models import DirectedScript
 from ..stage3d import catalog
+from ..utils import existing_path
 from . import costs, plan, stage, videos
 
 if TYPE_CHECKING:
@@ -155,7 +155,7 @@ def wanted(video: videos.Video, script: DirectedScript, status: dict[str, str | 
     mine = choices(video)
     drawn = build(video, script, status, files=False)
     want = {s.index: mine.get(s.index, {}).get("tool") or s.base.tool for s in drawn.shots}
-    there = {s.index for s in drawn.shots if s.base.source and Path(s.base.source).exists()}      # named in the script
+    there = {s.index for s in drawn.shots if existing_path(s.base.source)}      # named in the script
     return {i: t for i, t in want.items() if i not in there}
 
 

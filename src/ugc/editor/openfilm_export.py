@@ -14,6 +14,7 @@ import shutil
 from pathlib import Path
 
 from ..direction.models import DirectedScript, Template
+from ..utils import existing_path
 from .captions import Word, write_vtt
 from .layout import ACCENT, BG, BROLL_H, BROLL_W, BROLL_Y, LABEL, PANEL_H, H, W
 from .timeline import BeatSpan
@@ -123,7 +124,7 @@ def export_openfilm(
     # B-roll pictures sit above the panel, in the same box as the render (split layout only).
     stills = []
     for s in spans:
-        bp = Path(s.broll) if s.broll else None
+        bp = existing_path(s.broll)
         if split and bp and bp.is_file() and bp.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}:
             dst = out_dir / "assets" / f"broll_{s.index + 1:02d}{bp.suffix.lower()}"
             shutil.copy(bp, dst)

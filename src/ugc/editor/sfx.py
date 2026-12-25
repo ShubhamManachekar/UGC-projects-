@@ -11,6 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..direction.models import BeatKind, DirectedScript
+from ..utils import existing_path
 from . import media
 from .timeline import BeatSpan
 
@@ -64,9 +65,10 @@ def design(spans: list[BeatSpan], script: DirectedScript, work: Path) -> list[tu
         if want.lower() == "none":
             span.sfx = ""
             continue
-        if want and Path(want).is_file():
-            span.sfx = str(Path(want).resolve())
-            cues.append((span.start, Path(want).name))
+        own = existing_path(want)
+        if own and own.is_file():
+            span.sfx = str(own.resolve())
+            cues.append((span.start, own.name))
             continue
         name = want.lower() if want.lower() in SOUNDS else (DEFAULT_FOR.get(beat.kind) if beat else None)
         if not name:

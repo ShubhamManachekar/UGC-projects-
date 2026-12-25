@@ -6,12 +6,12 @@ when the step is done.
 """
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, Field
 
 from ..direction.models import DirectedScript
+from ..utils import existing_path
 from ..visuals.broll import wants_broll
 from ..visuals.images import ON_YOUR_PLAN
 
@@ -119,7 +119,8 @@ def pictures(script: DirectedScript, *, provider: str, clips: bool, have: set[in
         if drawn or provider == "local":
             free += 1
             continue
-        if beat.broll and Path(beat.broll).is_file():
+        own = existing_path(beat.broll)
+        if own and own.is_file():
             continue
         paid_pics += 1
         paid_clips += provider not in ON_YOUR_PLAN and bool(clips or beat.visual == "clip")
