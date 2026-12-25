@@ -1,11 +1,20 @@
 """A motion scene the director can ask for: drawn in code, rendered locally, free."""
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
 Renderer = Literal["three", "manim"]
+
+# Neither renderer finds Hindi letters on Windows by itself, so both use the project's own font.
+HINDI_FILE = Path(__file__).parents[1] / "app" / "static" / "fonts" / "AnekDevanagari-Bold.ttf"
+
+
+def has_hindi(text: str) -> bool:
+    return any("\u0900" <= ch <= "\u097f" for ch in text)
+
 
 THREE_KINDS = ("windows", "debris", "bars", "stage")   # code-drawn 3D; stage = lit set (reel 22)
 MANIM_KINDS = ("counter", "bars", "steps")       # animated numbers, charts and diagrams

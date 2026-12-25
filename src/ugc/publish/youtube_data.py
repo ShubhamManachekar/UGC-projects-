@@ -45,8 +45,8 @@ def _get_credentials():
     from google.oauth2.credentials import Credentials
     from google_auth_oauthlib.flow import InstalledAppFlow
 
-    token_path = config.ROOT / config.require_env("YOUTUBE_TOKEN_CACHE")
-    secrets_path = config.ROOT / config.require_env("YOUTUBE_CLIENT_SECRETS")
+    token_path = config.home() / config.require_env("YOUTUBE_TOKEN_CACHE")
+    secrets_path = config.home() / config.require_env("YOUTUBE_CLIENT_SECRETS")
 
     creds = None
     if token_path.exists():

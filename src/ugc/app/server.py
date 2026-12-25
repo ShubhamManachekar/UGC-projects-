@@ -11,6 +11,7 @@ import mimetypes
 import os
 import re
 import secrets
+import sys
 import threading
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -43,6 +44,10 @@ class Server(ThreadingHTTPServer):
         super().__init__((HOST, port), Handler)
         self.app = app or App()
         self.token = secrets.token_urlsafe(24)
+
+    def handle_error(self, request: Any, client_address: Any) -> None:
+        if not isinstance(sys.exc_info()[1], ConnectionError):       # a closed tab is no trouble
+            super().handle_error(request, client_address)
 
     @property
     def port(self) -> int:
@@ -130,8 +135,9 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def _page_closed(self) -> None:
-        self._send(403, b"<!doctype html><meta charset=utf-8><title>UGC</title><p>Open the app again from its "
-                        b"icon, or run <b>ugc app</b> in a terminal. This page belongs to an earlier start.",
+        terminal = "" if config.PACKAGED else ", or run <b>ugc app</b> in a terminal"
+        self._send(403, ("<!doctype html><meta charset=utf-8><title>UGC</title><p>Open the app again from its "
+                         f"icon{terminal}. This page belongs to an earlier start.").encode(),
                    "text/html; charset=utf-8")
 
     # ── api ───────────────────────────────────────────────────────────────────

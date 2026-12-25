@@ -10,9 +10,13 @@ import tempfile
 from itertools import pairwise
 from pathlib import Path
 
-from .models import MotionScene
+from .models import HINDI_FILE, MotionScene, has_hindi
 
 FRAME_H = 16.0                                   # scene units; width follows the aspect ratio
+
+
+def _font(text: str) -> str:
+    return "Anek Devanagari" if has_hindi(text) else "Inter"
 
 
 def available() -> str | None:
@@ -39,7 +43,7 @@ def render_manim(spec: MotionScene, out: Path) -> Path:
             self.camera.background_color = pal.bg
             title = None
             if spec.title:
-                title = m.Text(spec.title, font="Inter", weight=m.BOLD, color=pal.ink)
+                title = m.Text(spec.title, font=_font(spec.title), weight=m.BOLD, color=pal.ink)
                 title.scale_to_fit_width(min(title.width, frame_w * 0.86))
                 title.to_edge(m.UP, buff=FRAME_H * 0.12)
                 self.play(m.FadeIn(title, shift=m.DOWN * 0.3), run_time=0.5)
@@ -49,7 +53,7 @@ def render_manim(spec: MotionScene, out: Path) -> Path:
             if rest > 0.05:
                 self.wait(rest)
 
-    with tempfile.TemporaryDirectory() as tmp, m.tempconfig({
+    with tempfile.TemporaryDirectory() as tmp, m.register_font(str(HINDI_FILE)), m.tempconfig({
         "pixel_width": spec.width, "pixel_height": spec.height, "frame_rate": spec.fps,
         "frame_height": FRAME_H, "frame_width": frame_w, "media_dir": tmp,
         "output_file": "scene", "disable_caching": True, "verbosity": "ERROR",
@@ -78,7 +82,8 @@ def _counter(self, m, spec: MotionScene, frame_w: float, *, below=None) -> float
         return t.move_to(m.ORIGIN)
 
     num = m.always_redraw(draw)
-    label = m.Text(spec.labels[0] if spec.labels else spec.subtitle or "", font="Inter",
+    said = spec.labels[0] if spec.labels else spec.subtitle or ""
+    label = m.Text(said, font=_font(said),
                    color=spec.palette.ink, font_size=56).move_to(m.DOWN * 2.2)
     self.add(num)
     run = max(1.0, spec.duration_sec * 0.5)
@@ -100,7 +105,7 @@ def _bars(self, m, spec: MotionScene, frame_w: float, *, below=None) -> float:
         bars.add(m.Rectangle(width=width * 0.72, height=max(0.02, v / top * max_h),
                              fill_color=color, fill_opacity=1, stroke_width=0))
     bars.arrange(m.RIGHT, buff=width * 0.28, aligned_edge=m.DOWN).move_to(m.DOWN * 1.2)
-    texts = m.VGroup(*[m.Text(str(lab), font="Inter", font_size=30, color=spec.palette.ink)
+    texts = m.VGroup(*[m.Text(str(lab), font=_font(str(lab)), font_size=30, color=spec.palette.ink)
                        .next_to(b, m.DOWN, buff=0.25) for b, lab in zip(bars, labels, strict=False)])
     nums = m.VGroup(*[m.Text(f"{v:g}", font="Inter", weight=m.BOLD, font_size=36,
                              color=spec.palette.ink).next_to(b, m.UP, buff=0.2)
@@ -115,7 +120,7 @@ def _steps(self, m, spec: MotionScene, frame_w: float, *, below=None) -> float:
     names = spec.labels or ["Idea", "Script", "Edit", "Post"]
     boxes = m.VGroup()
     for i, name in enumerate(names[:6]):
-        t = m.Text(name, font="Inter", weight=m.BOLD, font_size=44,
+        t = m.Text(name, font=_font(name), weight=m.BOLD, font_size=44,
                    color=spec.palette.bg if i == len(names) - 1 else spec.palette.ink)
         r = m.RoundedRectangle(corner_radius=0.25, width=max(t.width + 1.0, frame_w * 0.55),
                                height=t.height + 0.9, stroke_color=spec.palette.ink, stroke_width=4,

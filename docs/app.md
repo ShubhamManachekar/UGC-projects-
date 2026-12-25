@@ -30,6 +30,7 @@ For Claude, the real cost is counted from the tokens used and shown with the vid
 
 ## Where things are kept
 
+`content/` is in the project folder. In the Windows app it is in the folder you picked for your videos.
 Each video is a folder in `content/videos/<id>/`: `script.json` in the format every other command
 reads, your files in `uploads/`, pictures in `broll/`, and one folder per version in `takes/`.
 Making a video again never overwrites an earlier one. Deleting a video moves it to
@@ -56,6 +57,7 @@ Making a video again never overwrites an earlier one. Deleting a video moves it 
 | `app/jobs.py`, `app/worker.py` | One step at a time in a child process, so it can be stopped. |
 | `app/plan.py`, `app/director.py` | Reads the shot plan for the screens, with and without `ugc.director`. |
 | `app/costs.py`, `app/plain.py`, `app/services.py` | Prices, plain words for errors and rules, what's signed in and installed. |
+| `app/desktop.py` | The app without a terminal, for the [Windows app](windows-app.md). |
 | `app/cli.py` | `ugc app`, `new`, `next`, `videos`, `status`, and the headings in `ugc --help`. |
 | `app/static/` | The pages. Plain JavaScript modules, no build step. |
 
