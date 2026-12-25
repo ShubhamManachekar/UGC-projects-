@@ -115,6 +115,22 @@ def test_another_site_cannot_change_anything(server):
     assert ask(server, "POST", "/api/videos", body)[0].status == 201
 
 
+def test_accounts_are_connected_and_switched_off_from_the_screens(server, app, monkeypatch):
+    from ugc.director import signin
+
+    started = []
+    monkeypatch.setattr(signin, "start_login", lambda account: started.append(account)
+                        or types.SimpleNamespace(poll=lambda: None, pid=0))
+    monkeypatch.setattr("ugc.app.api.kill_tree", lambda _p: None)
+    res, raw = ask(server, "POST", "/api/accounts/gemini/connect", {})
+    assert res.status == 200 and started == ["gemini"] and json.loads(raw)["waiting"]
+    assert json.loads(ask(server, "GET", "/api/accounts/gemini")[1])["ready"] is False
+    assert ask(server, "POST", "/api/accounts/gemini/use", {"on": False})[0].status == 200
+    assert signin.switched_off() == {"gemini"}
+    assert ask(server, "POST", "/api/accounts/nobody/connect", {})[0].status == 400
+    assert ask(server, "POST", "/api/accounts/gemini/connect", {}, headers={"Origin": "http://evil.example"})[0].status == 403
+
+
 def test_files_stay_inside_the_videos_folder(server, app, tmp_path):
     vid = video_with(app)["id"]
     folder = videos.root() / vid

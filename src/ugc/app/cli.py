@@ -76,7 +76,7 @@ def open_app(
     except KeyboardInterrupt:
         pass
     finally:
-        srv.app.jobs.close()
+        srv.app.close()
         srv.server_close()
         server.forget()
         console.print("Closed. Your videos are saved.")
@@ -139,7 +139,7 @@ def new(
 def next_step(
     video: str = typer.Argument("", help="The video's id. Leave it out for the one you touched last."),
     yes: bool = typer.Option(False, "--yes", help="Accept the price without being asked."),
-    pictures: str = typer.Option("local", help="Who makes the pictures: local (free) | gemini | openai"),
+    pictures: str = typer.Option("local", help="Who makes the pictures: local (free) | gemini_signin | chatgpt_signin (your plan) | gemini | openai (billed)"),
 ) -> None:
     """Do the next step for a video. Says the price and asks before anything that costs money."""
     from . import server

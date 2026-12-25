@@ -35,7 +35,9 @@ ugc app                          # opens in your browser; on Windows, double-cli
 ```
 It takes a video from idea to finished file in six steps: idea, script, shots, pictures, preview,
 finish. It shows what's running, explains what failed, and asks before any step that costs money.
-It runs on this computer only. The same steps in a terminal:
+It runs on this computer only. Press **Connect** under Tools to use your own Gemini, ChatGPT or
+Claude plan, with no key. On Windows, double-click "Update UGC studio.bat" to get the newest
+version and open the app; it stops if you have changes that aren't saved in git. The same steps in a terminal:
 
 ```bash
 ugc new "3 free tools that replace paid apps"   # start a video (--script words.txt for your own words)
@@ -196,8 +198,7 @@ layers that move at different speeds. `python examples/make_demo_art.py` draws t
 demo, and Three.js has a lit set (`kind: stage`) with a glowing core that lights the stone around it.
 The plan is plain JSON, described in [docs/shot-plan.md](docs/shot-plan.md). With `--crew`, Opus
 rewrites the plan and Sonnet, Haiku, Gemini and ChatGPT fill in the parts that suit them, through
-your own sign-ins on your PC: see [docs/crew-signin.md](docs/crew-signin.md). It is off until
-switched on.
+your own sign-ins on your PC: see [docs/crew-signin.md](docs/crew-signin.md).
 
 ## Script gate and post files
 `ugc validate-script script.json --brief "..."` checks a directed script before anything is made:
@@ -219,7 +220,7 @@ loudness, music licence) on every `ugc edit`, `ugc crew` and `ugc lyric-video` r
 | Claude | `ANTHROPIC_API_KEY` | `ant auth login` (Claude Console). Claude.ai subscription logins are not allowed for third-party apps. |
 | Gemini | `GEMINI_API_KEY` | Google OAuth via Application Default Credentials (`pip install -e '.[google]'`, then `gcloud auth application-default login --client-id-file=client_secret.json --scopes=...`, see `.env.example`). |
 | OpenAI | `OPENAI_API_KEY` | None for the API. "Sign in with ChatGPT" covers Codex only. |
-| Crew and pictures on your PC | as above | Claude Code, Codex and Antigravity with your own plans; Gemini pictures through Antigravity with no key ([docs/crew-signin.md](docs/crew-signin.md)); off by default. |
+| Crew and pictures on your PC | as above | Claude Code, Codex and Antigravity with your own plans; Gemini pictures through Antigravity with no key ([docs/crew-signin.md](docs/crew-signin.md)); used once you press Connect in the app. |
 
 `ugc doctor` shows which one each service is using. Keys go in `.env`, tokens stay in each
 tool's own store; nothing is written to the repo.

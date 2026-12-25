@@ -3,6 +3,8 @@
 Providers (config/providers.yaml -> visuals):
 - gemini: Gemini image models on the Gemini API (API key or Google sign-in).
 - openai: GPT Image models on the OpenAI Images API (API key).
+- gemini_signin, chatgpt_signin: pictures on your own plan, through the sign-in of the tool on
+  this PC (`director/signin.py`). No key and no bill, so they're only used when asked for by name.
 - local:  a designed title card drawn with ffmpeg. Free, no network.
 `auto` picks gemini, then openai, then local, by which sign-in is available.
 """
@@ -22,6 +24,8 @@ from .look import with_look
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 OPENAI_URL = "https://api.openai.com/v1/images/generations"
+
+ON_YOUR_PLAN = ("gemini_signin", "chatgpt_signin")
 
 DEFAULTS = {
     "image_provider": "auto",
@@ -57,6 +61,12 @@ def generate_image(prompt: str, out: Path, *, provider: str = "auto", aspect: st
     full = f"{with_look(prompt, cfg.get('look'))}. {cfg['style']}. SFW."
     if used == "gemini":
         return gemini_image(full, out, model=cfg["gemini_image_model"], aspect=aspect), used
+    if used in ON_YOUR_PLAN:
+        from ..director.signin_pictures import antigravity_picture, codex_picture
+
+        make = antigravity_picture if used == "gemini_signin" else codex_picture
+        width, height = (1280, 720) if aspect == "16:9" else (1080, 1920)
+        return make(full, out, width=width, height=height), used
     if used == "openai":
         size = cfg["openai_size"] if aspect == "9:16" else "1536x1024"
         return openai_image(full, out, model=cfg["openai_image_model"], size=size), used

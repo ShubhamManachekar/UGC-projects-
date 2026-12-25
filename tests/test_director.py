@@ -203,7 +203,9 @@ class FakeRun:
         self.seen: list[tuple[str, dict]] = []
 
     def __call__(self, cmd, **kw):
-        tool, prompt = Path(cmd[0]).name, kw.get("input") or (cmd[2] if len(cmd) > 2 else "")
+        if "status" in cmd or "--status" in cmd:             # "are you signed in?" yes
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+        tool, prompt = Path(cmd[0]).stem, kw.get("input") or (cmd[2] if len(cmd) > 2 else "")
         self.seen.append((tool, {"model": cmd[cmd.index("--model") + 1] if "--model" in cmd else "",
                                  "env_key": "ANTHROPIC_API_KEY" in (kw.get("env") or {})}))
         if tool == "claude":
@@ -215,7 +217,7 @@ class FakeRun:
             return subprocess.CompletedProcess(cmd, 0, json.dumps(
                 {"type": "result", "is_error": False, "result": text, "total_cost_usd": 0.01}), "")
         if tool == "codex":
-            Path(cmd[cmd.index("-o") + 1]).write_text(self.worker_text, encoding="utf-8")
+            Path(kw["cwd"], cmd[cmd.index("-o") + 1]).write_text(self.worker_text, encoding="utf-8")
             return subprocess.CompletedProcess(cmd, 0, "", "")
         if tool == "agy":
             return subprocess.CompletedProcess(cmd, 0, json.dumps(
@@ -227,7 +229,7 @@ def crew(installed=("claude", "codex", "agy"), enabled=True, **fake) -> tuple[Cr
     run = FakeRun(**fake)
     cfg = {"enabled": enabled, "prefer": "signin", "timeout_sec": 5, "max_redos": 1,
            "claude_bin": "claude", "codex_bin": "codex", "agy_bin": "agy"}
-    return Crew(cfg, which=lambda b: f"/bin/{b}" if b in installed else None, run=run), run
+    return Crew(cfg, which=lambda b: f"/bin/{b}.exe" if b in installed else None, run=run), run
 
 
 def test_crew_routes_picture_prompt_to_gemini_and_lead_checks():
@@ -251,15 +253,15 @@ def test_crew_skips_missing_members_and_goes_on():
     c, _ = crew(installed=("claude",))
     res = c.dispatch("picture_prompt", "x")
     assert res.worker == "sonnet"
-    assert any("gemini skipped: agy not installed" in line for line in res.log)
-    assert any("chatgpt skipped: codex not installed" in line for line in res.log)
+    assert any("gemini skipped: Google Antigravity is not installed" in line for line in res.log)
+    assert any("chatgpt skipped: OpenAI Codex is not installed" in line for line in res.log)
 
 
-def test_crew_is_off_by_default_and_says_so():
+def test_crew_that_is_switched_off_says_so():
     c, _ = crew(enabled=False)
     res = c.dispatch("script", "x")
     assert not res.ok and "no member could do it" in res.log[-1]
-    assert "sign-in crew is off" in c.status()["opus"]["why_not"]
+    assert "switched off" in c.status()["opus"]["why_not"]
 
 
 def test_signin_drops_api_keys_from_claude_env(monkeypatch):
@@ -476,7 +478,7 @@ def test_crew_timeout_passes_the_job_on():
     inner = run
 
     def slow_agy(cmd, **kw):
-        if Path(cmd[0]).name == "agy":
+        if Path(cmd[0]).stem == "agy" and "--status" not in cmd:
             raise subprocess.TimeoutExpired(cmd, 5)
         return inner(cmd, **kw)
 

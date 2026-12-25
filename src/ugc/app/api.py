@@ -13,7 +13,10 @@ from pydantic import ValidationError
 
 from .. import config
 from ..direction.models import DirectedScript, Template
+from ..director import signin
 from ..editor.render import GRADES
+from ..utils import kill_tree
+from ..visuals.images import ON_YOUR_PLAN
 from ..visuals.look import LOOKS
 from . import costs, director, jobs, plain, plan, services, videos
 from .videos import IMAGE_EXT, VIDEO_EXT
@@ -41,6 +44,7 @@ class App:
         self._services: list[dict[str, Any]] = []
         self._services_at = 0.0
         self._services_lock = threading.Lock()
+        self._logins: dict[str, subprocess.Popen] = {}
 
     # ── fixed choices ─────────────────────────────────────────────────────────
 
@@ -70,6 +74,48 @@ class App:
             if fresh or not self._services or time.monotonic() - self._services_at > 600:
                 self._services, self._services_at = services.fresh(), time.monotonic()
             return self._services
+
+    # ── your own accounts ─────────────────────────────────────────────────────
+
+    def _account(self, account: str) -> str:
+        if not director.available() or account not in signin.ACCOUNTS:
+            raise Refused("Unknown account.")
+        return account
+
+    def connect(self, account: str) -> dict[str, Any]:
+        """Start the tool's own sign-in. It opens the browser, and the tool keeps the credentials."""
+        account = self._account(account)
+        self._stop_login(account)                 # its page was closed, or the first try went wrong
+        try:
+            self._logins[account] = signin.start_login(account)
+        except OSError as exc:
+            raise Refused(f"The sign-in didn't start: {exc}.") from exc
+        return {"waiting": True, "ready": False}
+
+    def connecting(self, account: str) -> dict[str, Any]:
+        """Has the sign-in that `connect` started worked yet?"""
+        login = self._logins.get(self._account(account))
+        running = login is not None and login.poll() is None
+        signin.forget(account)
+        now = signin.state(account, switches=False)
+        if now.ready:
+            with self._services_lock:
+                self._services_at = -1e9
+        return {"ready": now.ready, "waiting": running and not now.ready, "why": now.why}
+
+    def use_account(self, account: str, on: bool) -> list[dict[str, Any]]:
+        signin.switch(self._account(account), on)
+        return self.services(fresh=True)
+
+    def _stop_login(self, account: str) -> None:
+        login = self._logins.pop(account, None)
+        if login is not None:
+            kill_tree(login)
+
+    def close(self) -> None:
+        for account in list(self._logins):
+            self._stop_login(account)
+        self.jobs.close()
 
     def ready(self, name: str) -> bool:
         return any(s["id"] == name and s["state"] == services.READY for s in self.services())
@@ -409,9 +455,9 @@ class App:
         if step in ("write_quick", "write_crew", "write_signin") and not video.brief:
             return because("Say what the video is about first.", "idea")
         if step == "write_signin" and not any(self.ready(f"crew:{n}") for n in ("sonnet", "chatgpt", "gemini")):
-            return because("None of your sign-ins is switched on yet.", "services")
+            return because("None of your accounts is connected yet.", "services")
         if step == "direct" and (script is None or not self._drawn(video) or not self.ready("crew:opus")):
-            return because("The lead director isn't switched on yet.", "services")
+            return because("Claude, the lead director, isn't connected yet.", "services")
         if step in ("write_quick", "write_crew") and not self.ready("claude"):
             return because("Claude isn't signed in, so it can't write this for you.", "services")
         if step in ("pictures", "render"):
@@ -427,9 +473,10 @@ class App:
                 return because(f"Shot {left[0] + 1} still needs its picture.", "pictures")
         if step == "pictures" and not self._drawn(video):
             provider = options.get("provider", "local")
-            if provider not in ("local", "gemini", "openai"):
+            if provider not in ("local", "gemini", "openai", *ON_YOUR_PLAN):
                 return because("Pick who makes the pictures.")
-            if provider != "local" and not self.ready(provider):
+            service = f"signin:{provider.removesuffix('_signin')}" if provider in ON_YOUR_PLAN else provider
+            if provider != "local" and not self.ready(service):
                 return because("That service isn't signed in.", "services")
         if step == "inspect":
             if not self.ready("claude"):

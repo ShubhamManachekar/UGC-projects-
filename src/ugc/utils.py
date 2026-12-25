@@ -2,6 +2,10 @@
 from __future__ import annotations
 
 import json
+import os
+import signal
+import subprocess
+import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -41,6 +45,20 @@ def item_dir(workspace: Path, item_id: str) -> Path:
     d = workspace / item_id
     d.mkdir(parents=True, exist_ok=True)
     return d
+
+
+def kill_tree(proc: subprocess.Popen) -> None:
+    """Stop a program and everything it started. On Linux and macOS it has to have been started
+    with `start_new_session=True`."""
+    if proc.poll() is not None:
+        return
+    if sys.platform == "win32":
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True, check=False)
+        return
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
 
 
 def parse_json(text: str) -> dict:

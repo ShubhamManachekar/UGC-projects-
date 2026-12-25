@@ -35,7 +35,7 @@ export async function home(main) {
         h("button", { type: "button", class: "main big", onclick: (e) => begin(e.currentTarget) }, "Start this video"))));
   const claudeOff = state.services.length > 0 && !isReady("claude") && !["sonnet", "chatgpt", "gemini"].some((n) => isReady(`crew:${n}`));
   fill(main, h("div", { class: "page" }, start,
-    claudeOff && h("p", { class: "aside" }, "No writer is signed in yet. You can still write or paste a script and make a free draft. ", h("a", { href: "#/tools" }, "See what's missing")),
+    claudeOff && h("p", { class: "aside" }, "No writer is connected yet. You can still write or paste a script and make a free draft. ", h("a", { href: "#/tools" }, "Connect your accounts")),
     h("section", { class: "videos" },
       h("h2", {}, "Your videos"),
       list.length ? h("ul", { class: "video-list" }, list.map(row))

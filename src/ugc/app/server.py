@@ -143,6 +143,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(app.boot())
             case ("GET", "services"):
                 return self._json(app.services(fresh=query.get("fresh") == "1"))
+            case ("POST", "accounts", account, "connect"):
+                return self._json(app.connect(account))
+            case ("GET", "accounts", account):
+                return self._json(app.connecting(account))
+            case ("POST", "accounts", account, "use"):
+                return self._json(app.use_account(account, self._data().get("on") is True))
             case ("GET", "videos"):
                 return self._json(app.list_videos())
             case ("POST", "videos"):
@@ -189,7 +195,7 @@ class Handler(BaseHTTPRequestHandler):
         return self._json({"error": "Unknown request."}, 404)
 
     def _shut(self) -> None:
-        self.server.app.jobs.close()
+        self.server.app.close()
         self.server.shutdown()
 
     def _data(self) -> dict[str, Any]:

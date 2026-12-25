@@ -12,7 +12,7 @@ from ..direction.models import Beat, BeatKind, DirectedScript
 from ..motion import render_motion
 from ..safety import check_generation_prompt
 from .clips import omni_clip
-from .images import generate_image, pick_provider, visuals_config
+from .images import ON_YOUR_PLAN, generate_image, pick_provider, visuals_config
 from .look import with_look
 
 
@@ -79,7 +79,8 @@ def _make_visual(beat: Beat, n: int, out: Path, *, cfg: dict, policy: dict | Non
     except Exception as exc:  # noqa: BLE001  a paid provider failed: fall back to the free card
         skipped.append(f"beat {n}: {provider} failed ({str(exc)[:120]}), used a card")
         path, used = card(subject)
-    if (clips or beat.visual == "clip") and used != "local":
+    # Moving clips are billed, so a picture made on your plan stays a picture.
+    if (clips or beat.visual == "clip") and used not in ("local", *ON_YOUR_PLAN):
         path = omni_clip(with_look(f"Slow, smooth camera move. {subject}", cfg.get("look")), mp4,
                          first_frame=path, aspect="16:9")
         used = "gemini_omni"

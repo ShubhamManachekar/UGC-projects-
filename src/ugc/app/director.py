@@ -173,8 +173,7 @@ def estimate(make: dict[int, str]) -> costs.Estimate:
                      f"{costs.CLIP_SECONDS} seconds each.")
     on_plan = sum(cost_of(t) == "plan" for t in make.values())
     if on_plan:
-        lines.append(f"{on_plan} through your own sign-in: no bill, about {2 * on_plan} minutes, and it counts toward "
-                     "your plan's limits.")
+        lines.append(costs.on_your_plan(on_plan))
     bill = bool(pics or clips)
     usd = gemini * costs.GEMINI_IMAGE_USD + clips * costs.CLIP_SECONDS * costs.CLIP_USD_PER_SEC
     who = " and ".join(n for n, on in (("Google", gemini or clips), ("OpenAI", len(pics) > gemini)) if on)
@@ -240,26 +239,49 @@ def catalogue(status: dict[str, str | None]) -> dict[str, Any]:
 def _why(reason: str) -> str:
     if "not built yet" in reason:
         return "Not possible yet"
-    if "KEY" in reason or "sign-in" in reason:
+    if "switched" in reason:
+        return "Switched off, see Tools"
+    if "KEY" in reason or "sign-in" in reason or "signed in" in reason:
         return "Not signed in, see Tools"
     return "Not installed yet, see Tools"
 
 
 def crew_rows() -> list[dict[str, Any]]:
     """The crew's members that run on your own sign-ins, for the Tools screen."""
+    from ..director import signin
     from ..director.crew import WORKERS, Crew
 
-    through = {"claude_code": "Claude Code", "codex": "Codex", "antigravity": "Antigravity",
-               "anthropic_api": "your Claude key"}
     rows = []
     for name, now in Crew().status().items():
+        account = signin.BY_BINARY[WORKERS[name].cli]
         jobs = ", ".join(j.replace("_", " ") for j in WORKERS[name].good_at)
         title = {"chatgpt": "ChatGPT"}.get(name, name.capitalize())
-        off = "is off" in now["why_not"]
         rows.append({"id": f"crew:{name}", "name": title + (" (leads the crew)" if WORKERS[name].lead else ""),
-                     "group": "crew", "state": "ready" if now["backend"] else ("needs_sign_in" if off else "not_installed"),
-                     "use": jobs[:1].upper() + jobs[1:], "how": f"Through {through.get(now['backend'], now['backend'])}"
-                     if now["backend"] else "", "cost": f"Uses {now['uses']}" if now["uses"] else "", "needed": False,
-                     "fix": "" if now["backend"] else ("Switched off. See docs/crew-signin.md for how to turn it on."
-                                                       if off else f"{now['why_not'][:1].upper()}{now['why_not'][1:]}.")})
+                     "group": "crew", "state": SHOWN["ready" if now["backend"] else signin.state(account.id).state],
+                     "use": jobs[:1].upper() + jobs[1:], "how": f"Through your {account.name} sign-in" if now["backend"] else "",
+                     "cost": f"Uses {now['uses']}" if now["uses"] else "", "needed": False,
+                     "fix": "" if now["backend"] else f"{now['why_not'][:1].upper()}{now['why_not'][1:]}."})
+    return rows
+
+
+# what `signin.state` found -> what the Tools screen shows
+SHOWN = {"ready": "ready", "signed_out": "needs_sign_in", "with_key": "needs_sign_in", "unclear": "needs_sign_in",
+         "missing": "not_installed", "off": "off"}
+_USED_FOR = {"gemini": ("Pictures and picture ideas", "Google AI plan's"),
+             "chatgpt": ("Pictures and scripts", "ChatGPT plan's"),
+             "claude": ("Leads the crew and writes scripts", "Claude plan's")}
+
+
+def signin_rows() -> list[dict[str, Any]]:
+    """Your own accounts: connected or not, and how to get there."""
+    from ..director import signin
+
+    rows = []
+    for id_, now in signin.check_all().items():
+        acc, (use, plan) = signin.ACCOUNTS[id_], _USED_FOR[id_]
+        rows.append({"id": f"signin:{id_}", "account": id_, "name": acc.name, "group": "signin", "state": SHOWN[now.state],
+                     "use": f"{use}, through {acc.tool}", "how": "", "needed": False,
+                     "cost": f"No bill. Counts toward your {plan} limits",
+                     "why": now.state, "fix": f"{now.why[:1].upper()}{now.why[1:]}." if now.why else "",
+                     "install": signin.install_command(id_) if now.state == "missing" else ""})
     return rows

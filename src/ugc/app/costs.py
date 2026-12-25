@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 
 from ..direction.models import DirectedScript
 from ..visuals.broll import wants_broll
+from ..visuals.images import ON_YOUR_PLAN
 
 INR_PER_USD = 85                 # the README's rate; providers bill in USD
 GEMINI_IMAGE_USD = 0.034         # per 1K picture
@@ -98,6 +99,11 @@ def inspection(shots: int) -> Estimate:
                     lines=[f"Looks at one frame from each of your {shots} shots, then gives a verdict."])
 
 
+def on_your_plan(n: int) -> str:
+    return (f"{n} through your own sign-in: no bill, about {2 * n} minutes, and it counts toward "
+            "your plan's limits.")
+
+
 def pictures(script: DirectedScript, *, provider: str, clips: bool, have: set[int],
              only: list[int] | None = None) -> Estimate:
     """Mirrors which shots `fill_broll` would draw, and with what."""
@@ -116,10 +122,12 @@ def pictures(script: DirectedScript, *, provider: str, clips: bool, have: set[in
         if beat.broll and Path(beat.broll).is_file():
             continue
         paid_pics += 1
-        paid_clips += bool(clips or beat.visual == "clip")
+        paid_clips += provider not in ON_YOUR_PLAN and bool(clips or beat.visual == "clip")
     lines = []
     if free:
         lines.append(f"{free} made on this PC, free.")
+    if paid_pics and provider in ON_YOUR_PLAN:
+        return Estimate(plan=True, lines=[*lines, on_your_plan(paid_pics)])
     if paid_pics:
         lines.append(f"{paid_pics} AI picture{'s' if paid_pics > 1 else ''} from "
                      f"{'Gemini' if provider == 'gemini' else 'OpenAI'}.")
