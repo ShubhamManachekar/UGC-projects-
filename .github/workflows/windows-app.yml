@@ -7,11 +7,21 @@ permissions:
 jobs:
   probe:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
-      - run: |
-          python --version; node --version; Get-Command iscc, ffmpeg -ErrorAction SilentlyContinue
-          Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-          Get-ChildItem C:\Windows\Fonts -Filter Nirmala*
-          systeminfo | Select-String "OS Name","OS Version"
+      - shell: bash
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          for v in 3.13.{8..18} 3.14.{0..8}; do echo "py $v $(curl -s -o /dev/null -w '%{http_code}' -I https://www.python.org/ftp/python/$v/python-$v-embed-amd64.zip)"; done
+          curl -s https://www.gyan.dev/ffmpeg/builds/release-version; echo
+          gh api repos/GyanD/codexffmpeg/releases/latest --jq '.tag_name, (.assets[]|[.name,.size,.digest]|@tsv)'
+          gh api 'repos/BtbN/FFmpeg-Builds/releases?per_page=4' --jq '.[]|.tag_name, (.assets[]|select(.name|test("win64-gpl"))|[.name,.size,.digest]|@tsv)'
+          mkdir -p /d/t && cd /d/t
+          T=$(gh api repos/GyanD/codexffmpeg/releases/latest --jq .tag_name)
+          gh release download "$T" -R GyanD/codexffmpeg -p '*essentials_build.7z' -p '*full_build.7z'
+          for f in *.7z; do 7z x -y "$f" >/dev/null; done
+          B=$(gh api 'repos/BtbN/FFmpeg-Builds/releases?per_page=30' --jq '[.[]|select(.tag_name|startswith("autobuild"))][0].tag_name')
+          gh release download "$B" -R BtbN/FFmpeg-Builds -p '*win64-gpl-shared-8*.zip' || true
+          for f in *.zip; do 7z x -y "$f" >/dev/null; done
+          ls -la; 
+          for x in */bin/ffmpeg.exe; do echo "=== $x"; ls -la $(dirname $x); ./$x -hide_banner -version; ./$x -hide_banner -decoders | grep -i svg; ./$x -hide_banner -filters 2>/dev/null| grep -E " (drawtext|ass|subtitles|scdet|xfade|zoompan|perspective) "; ls $(dirname $x)/..; done
