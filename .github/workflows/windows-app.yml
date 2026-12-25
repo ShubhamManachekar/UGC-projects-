@@ -1,0 +1,17 @@
+name: Windows app
+on:
+  push:
+    branches: [feat/windows-app]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python --version; node --version; Get-Command iscc, ffmpeg -ErrorAction SilentlyContinue
+          Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          Get-ChildItem C:\Windows\Fonts -Filter Nirmala*
+          systeminfo | Select-String "OS Name","OS Version"
