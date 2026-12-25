@@ -4,7 +4,7 @@ The job says which scene, which size and which frames. Frames that are already t
 so a render that was stopped carries on where it was. Lines that start with `@@` are events for
 the program that started this one; everything else is Blender talking.
 """
-import importlib
+import importlib.util
 import json
 import math
 import os
@@ -13,7 +13,7 @@ import time
 import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [HERE, os.path.join(HERE, "rig"), os.path.join(HERE, "sets")]
+sys.path[:0] = [HERE, os.path.join(HERE, "rig")]
 
 import anim
 import bpy
@@ -38,6 +38,14 @@ GAIN = {"moonlight": 1.7, "lightning": 1.8, "ghost": 1.25, "alert": 1.15}      #
 
 def say(**event):
     print("@@" + json.dumps(event), flush=True)
+
+
+def load_set(name):
+    """By its path, so a set can be called `platform` without hiding Python's own module."""
+    spec = importlib.util.spec_from_file_location(f"set_{name}", os.path.join(HERE, "sets", f"{name}.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 # ── the graphics card ─────────────────────────────────────────────────────────
@@ -135,7 +143,7 @@ class Scene:
         s = self.s = job["scene"]
         self.length = job["length"]
         self.sc = st.reset()
-        self.set = importlib.import_module(s["set"])
+        self.set = load_set(s["set"])
         self.info = self.set.INFO
         self.stage = self.set.build()
         self.m = mascot.Mascot(style=s["style"], cast=9.0) if s["style"] else None

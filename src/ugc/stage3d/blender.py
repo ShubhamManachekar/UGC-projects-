@@ -131,7 +131,7 @@ def run(job: dict[str, Any], on_event: Callable[[dict[str, Any]], None] | None =
                 proc.wait()
     error = next((e["error"] for e in events if "error" in e), "")
     if error or not any(e.get("done") for e in events):
-        said = error or " ".join(x for x in tail if x)[-300:] or f"exit code {code}"
+        said = error or " ".join(x for x in tail if x and "(unknown)" not in x)[-300:] or f"exit code {code}"
         print("\n".join(tail))
         raise BlenderError(f"Blender: the 3D scene didn't finish ({said}). The frames that are done are kept, "
                            "so trying again carries on from there.")
