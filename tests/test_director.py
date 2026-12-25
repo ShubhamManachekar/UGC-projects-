@@ -614,3 +614,65 @@ def test_signin_picture_tools_fall_back_to_each_other():
     st = READY | {"antigravity_image": "off", "codex_image": None}
     assert resolve("antigravity_image", st)[0] == "codex_image"
     assert resolve("gemini_image", st)[0] == "codex_image"
+
+
+# ── second automated review: timeline, sources, keyable 3D overlays ───────────
+
+def test_lead_plan_with_gaps_or_new_length_is_refused():
+    from ugc.director.lead import direct, timeline_problem
+
+    draft = plan_shots(demo(), status=READY)
+    gap = draft.model_copy(deep=True)
+    gap.shots[1].start += 1.0                                    # a hole after shot 1
+    assert "starts at" in timeline_problem(gap, draft)
+    longer = draft.model_copy(deep=True)
+    longer.shots[-1].end += 2.0
+    assert "must run" in timeline_problem(longer, draft)
+    assert timeline_problem(draft, draft) is None
+    c, _ = crew(worker_text=gap.model_dump_json())
+    plan, log = direct(demo(), c, status=READY)
+    assert [(s.start, s.end) for s in plan.shots] == [(s.start, s.end) for s in draft.shots]
+    assert any("timeline" in line for line in log)
+
+
+def test_beat_source_reaches_the_plan_and_the_screen(tmp_path):
+    from ugc.director.render import _source_filters
+
+    script = demo()
+    script.beats[2].source = "BenchmarkReport2026"
+    plan = plan_shots(script, status=READY)
+    shot = plan.shots[2]
+    assert shot.source == "BenchmarkReport2026"
+    story = plan.model_copy(update={"genre": "story"})
+    filters = _source_filters(shot, story, tmp_path, "s2")       # shown in every genre
+    assert any("drawtext" in f for f in filters)
+    assert (tmp_path / "s2_src.txt").read_text(encoding="utf-8") == "Source: BenchmarkReport2026"
+    bare = shot.model_copy(update={"source": ""})
+    assert _source_filters(bare, plan, tmp_path, "s9") == []
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
+def test_keyed_three_overlay_keeps_a_flat_background(tmp_path):
+    """A 3D scene used as a keyed overlay gets a plain palette.bg, not the lit sky."""
+    js = ROOT / "src" / "ugc" / "motion" / "js"
+    if not (js / "node_modules" / "three").is_dir():
+        pytest.skip("three.js not installed")
+    from ugc.motion.models import MotionScene
+
+    out = {}
+    for flat in (False, True):
+        spec = MotionScene(renderer="three", kind="bars", width=270, height=480, fps=2, duration_sec=0.5,
+                           values=[1, 2], labels=["a", "b"], flat_background=flat)
+        work = tmp_path / str(flat)
+        work.mkdir()
+        payload = {"kind": spec.kind, "width": spec.width, "height": spec.height, "fps": spec.fps,
+                   "duration": spec.duration_sec, "title": "", "subtitle": "",
+                   "values": spec.values, "labels": spec.labels,
+                   "palette": spec.palette.model_dump(), "flat_bg": flat}
+        (work / "spec.json").write_text(json.dumps(payload), encoding="utf-8")
+        subprocess.run(["node", str(js / "three_scene.mjs"), str(work / "spec.json"),
+                        str(work / "frames")], cwd=js, check=True, capture_output=True)
+        out[flat] = (work / "frames" / "f00000.svg").read_text(encoding="utf-8")
+    assert 'fill="url(#sky)"' in out[False]
+    assert 'fill="url(#sky)"' not in out[True]
+    assert f'fill="{MotionScene(renderer="three", kind="bars").palette.bg}"' in out[True]

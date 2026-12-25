@@ -269,6 +269,7 @@ def plan_shots(script: DirectedScript, *, footage: dict[str, str] | None = None,
         shots.append(PlannedShot(
             index=i, beat=i, start=start, end=end, layers=layers, camera=cam, transition=trans,
             transition_sec=tsec, technique=tech, technique_note=note, step=step,
+            source=beat.source,
             worker=MAKER.get(tool, ""), reason=why if not swapped else f"{why}; {swapped}",
             fallback_from=want if swapped else ""))
     return ShotPlan(title=script.title, genre=genre, width=width, height=height, fps=fps, music=music,

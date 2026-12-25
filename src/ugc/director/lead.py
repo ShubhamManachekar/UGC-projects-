@@ -30,15 +30,45 @@ def shot_plan_brief(script: DirectedScript, draft: ShotPlan, status: dict[str, s
         f"{draft.model_dump_json(indent=1)}\n\nReturn the full improved plan as JSON.")
 
 
+def timeline_problem(plan: ShotPlan, draft: ShotPlan, tol: float = 0.05) -> str | None:
+    """Why the lead's plan can't replace the draft's timeline, or None. Shots must start at 0,
+    follow each other without gaps or overlaps, add up to the draft's length, and keep every cut
+    on the beat grid when there is one."""
+    if not plan.shots:
+        return "the plan has no shots"
+    if abs(plan.shots[0].start) > tol:
+        return "the first shot must start at 0"
+    for a, b in zip(plan.shots, plan.shots[1:], strict=False):
+        if abs(b.start - a.end) > tol:
+            return f"shot {b.index + 1} starts at {b.start}, not where shot {a.index + 1} ends ({a.end})"
+    if abs(plan.duration - draft.duration) > tol:
+        return f"the plan runs {plan.duration} s; it must run {draft.duration} s like the script"
+    if draft.beats:
+        off = [c for c in plan.cuts() if min(abs(c - b) for b in draft.beats) > tol]
+        if off:
+            return f"cuts at {', '.join(f'{c:.2f}' for c in off[:3])} s are not on the beat grid"
+    return None
+
+
 def direct(script: DirectedScript, crew: Crew, *, status: dict[str, str | None] | None = None,
            **plan_kwargs) -> tuple[ShotPlan, list[str]]:
     status = status if status is not None else tool_status()
     draft = plan_shots(script, status=status, **plan_kwargs)
     log: list[str] = []
-    res = crew.dispatch("shot_plan", shot_plan_brief(script, draft, status),
-                        check=json_check(ShotPlan), review=False)
+    shape = json_check(ShotPlan)
+
+    def check(text: str) -> str | None:
+        problem = shape(text)
+        if problem:
+            return problem
+        return timeline_problem(ShotPlan.model_validate(parse_json(text)), draft)
+
+    res = crew.dispatch("shot_plan", shot_plan_brief(script, draft, status), check=check,
+                        review=False)
     log += res.log
     plan = draft
+    if not res.ok:
+        log.append("Kept the rule-based plan: the lead's plan didn't fit the timeline.")
     if res.ok:
         lead_plan = ShotPlan.model_validate(parse_json(res.text))
         # The lead may not move the music or the beat grid.

@@ -77,6 +77,7 @@ class PlannedShot(BaseModel):
     technique: str = ""                        # named technique shown, e.g. "Eased number roll"
     technique_note: str = ""                   # one plain line: what it does for the viewer
     step: str = ""                             # "02/05" step card (reel 22); "" for none
+    source: str = ""                           # where the shot's claim comes from (rule Q32)
     worker: str = ""                           # crew member that made the asset
     reason: str = ""                           # why the director chose this tool and move
     fallback_from: str = ""                    # tool asked for but not available here

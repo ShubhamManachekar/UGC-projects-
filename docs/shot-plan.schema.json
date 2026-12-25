@@ -227,6 +227,11 @@
         },
         "palette": {
           "$ref": "#/$defs/MotionPalette"
+        },
+        "flat_background": {
+          "default": false,
+          "title": "Flat Background",
+          "type": "boolean"
         }
       },
       "required": [
@@ -304,6 +309,11 @@
         "step": {
           "default": "",
           "title": "Step",
+          "type": "string"
+        },
+        "source": {
+          "default": "",
+          "title": "Source",
           "type": "string"
         },
         "worker": {

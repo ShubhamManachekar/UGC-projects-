@@ -217,15 +217,14 @@ for (let f = 0; f < N; f++) {
   camera.updateMatrixWorld(true);
   const data = projector.projectScene(scene, camera, true, true);
   const parts = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`];
-  if (look.sky) {
-    parts.push(`<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">`
-               + look.sky.map(([o, col]) => `<stop offset="${o}" stop-color="${col}"/>`).join("")
-               + `</linearGradient><radialGradient id="glow"><stop offset="0" stop-color="${look.glow?.color || pal.accent}" stop-opacity="0.55"/>`
-               + `<stop offset="1" stop-color="${look.glow?.color || pal.accent}" stop-opacity="0"/></radialGradient></defs>`,
-               `<rect width="100%" height="100%" fill="url(#sky)"/>`);
-  } else {
-    parts.push(`<rect width="100%" height="100%" fill="${pal.bg}"/>`);
-  }
+  const glowCol = look.glow?.color || pal.accent;
+  parts.push(`<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">`
+             + (look.sky || [[0, pal.bg], [1, pal.bg]]).map(([o, col]) => `<stop offset="${o}" stop-color="${col}"/>`).join("")
+             + `</linearGradient><radialGradient id="glow"><stop offset="0" stop-color="${glowCol}" stop-opacity="0.55"/>`
+             + `<stop offset="1" stop-color="${glowCol}" stop-opacity="0"/></radialGradient></defs>`);
+  // A scene used as an overlay keeps a flat background so it can be keyed out over a picture.
+  parts.push(look.sky && !spec.flat_bg ? `<rect width="100%" height="100%" fill="url(#sky)"/>`
+                                       : `<rect width="100%" height="100%" fill="${pal.bg}"/>`);
   const halo = () => {
     if (!look.glow) return;
     const g = project(look.glow.pos);

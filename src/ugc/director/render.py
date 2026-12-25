@@ -91,7 +91,9 @@ def _make(layer: Layer, shot: PlannedShot, plan: ShotPlan, work: Path, tag: str,
 
         spec = layer.motion
         assert spec is not None, f"shot {shot.index}: {tool} layer has no motion scene"
-        spec = spec.model_copy(update={"width": plan.width, "height": plan.height,
+        keyed = layer.role != "base" and layer.key_background
+        spec = spec.model_copy(update={"flat_background": keyed or spec.flat_background,
+                                       "width": plan.width, "height": plan.height,
                                        "fps": plan.fps,
                                        "duration_sec": round(max(spec.duration_sec, length + 0.2), 2)})
         return render_motion(spec, work / f"{tag}.mp4"), False
@@ -135,8 +137,9 @@ def _card_filters(shot: PlannedShot, plan: ShotPlan, work: Path, tag: str) -> li
     elif shot.base.tool == "three" and shot.base.motion and not shot.base.motion.title:
         # An untitled 3D scene fills the middle and bottom: put the card at the top.
         avoid = (0, int(plan.height * 0.3), plan.width, int(plan.height * 0.65))
+    reserve = int(60 * k) if shot.source.strip() else 0
     cl = technique_layout(shot.technique, shot.technique_note, shot.step, plan.width, plan.height,
-                          avoid=avoid)
+                          avoid=avoid, reserve_bottom=reserve)
     font = f"{tag}_font.ttf"
     shutil.copy(font_for(f"{shot.technique} {shot.technique_note}"), work / font)
     out = [(f"drawbox=x={cl.x}:y={cl.y}:w={cl.w}:h={cl.h}:color=0x15161c@0.78:t=fill:"
@@ -161,6 +164,27 @@ def _card_filters(shot: PlannedShot, plan: ShotPlan, work: Path, tag: str) -> li
         out.append(f"drawtext=fontfile={font}:expansion=none:textfile={name}:fontsize={line.size}:"
                    f"fontcolor={col}:x={line.x}:y={line.y}:{alpha}")
     return out
+
+
+def _source_filters(shot: PlannedShot, plan: ShotPlan, work: Path, tag: str) -> list[str]:
+    """The claim's source, small, on a plate just above the app's buttons (rule Q32). Shown in
+    every genre, since a number without its source is not allowed anywhere."""
+    if not shot.source.strip():
+        return []
+    from .cards import source_line
+    from .fonts import text_width
+
+    text, size, x, y = source_line(shot.source, plan.width, plan.height)
+    (work / f"{tag}_src.txt").write_text(text, encoding="utf-8")
+    font = f"{tag}_sfont.ttf"
+    shutil.copy(font_for(text), work / font)
+    pad = int(size * 0.4)
+    tw = int(text_width(text, size))
+    box = (f"drawbox=x={x - pad}:y={y - pad}:w={tw + 2 * pad}:h={int(size * 1.3) + 2 * pad}:"
+           f"color={PLATE}@{PLATE_ALPHA}:t=fill")
+    words = (f"drawtext=fontfile={font}:expansion=none:textfile={tag}_src.txt:fontsize={size}:"
+             f"fontcolor=0xd8d4cc:x={x}:y={y}")
+    return [box, words]
 
 
 def _headline_filters(shot: PlannedShot, plan: ShotPlan, work: Path, tag: str) -> list[str]:
@@ -282,7 +306,7 @@ def render_shot(shot: PlannedShot, plan: ShotPlan, work: Path, *, head: float = 
         filters.append(f"[{last}][o{j}]overlay=x='{x}':y={y}:eval=frame:shortest=1[v{j}]")
         last = f"v{j}"
     card = (_headline_filters(shot, plan, work, tag) + _card_filters(shot, plan, work, tag)
-            if cards else [])
+            + _source_filters(shot, plan, work, tag) if cards else [])
     final = f"[{last}]" + (",".join(card) if card else "null") + ",setsar=1,format=yuv420p[out]"
     filters.append(final)
     out = work / f"{tag}.mp4"

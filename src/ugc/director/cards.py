@@ -81,7 +81,8 @@ class CardLayout:
 
 
 def technique_layout(technique: str, note: str, step: str, width: int, height: int, *,
-                     avoid: tuple[int, int, int, int] | None = None) -> CardLayout:
+                     avoid: tuple[int, int, int, int] | None = None,
+                     reserve_bottom: int = 0) -> CardLayout:
     """Where the technique card and its words go, sized so nothing runs outside the box.
     `avoid` is a box (x, y, w, h) the card should not cover, such as a diagram."""
     k = width / 1080
@@ -118,7 +119,7 @@ def technique_layout(technique: str, note: str, step: str, width: int, height: i
         cl.lines.append(CardLine("note", n, int(note_size), margin + pad, cy))
         cy += int(note_size * 1.45)
     cl.h = cy - y + int(14 * k)
-    limit = int(height * (1 - SAFE_BOTTOM))
+    limit = int(height * (1 - SAFE_BOTTOM)) - reserve_bottom
     top_safe = int(height * 200 / 1920)
     if avoid:
         ay, ah = avoid[1], avoid[3]
@@ -141,3 +142,15 @@ def technique_layout(technique: str, note: str, step: str, width: int, height: i
         for line in cl.lines:
             line.y -= shift
     return cl
+
+
+def source_line(source: str, width: int, height: int) -> tuple[str, int, int, int]:
+    """("Source: X", font size, x, y) for the attribution under everything else, just above the
+    app's buttons (rule Q32)."""
+    k = width / 1080
+    size = int(28 * k)
+    text = f"Source: {source.strip()}"
+    while text_width(text, size) > width - 2 * 70 * k and size > 18 * k:
+        size = int(size * 0.92)
+    y = int(height * (1 - SAFE_BOTTOM)) - int(size * 1.9)
+    return text, size, int(70 * k), y

@@ -31,6 +31,7 @@ class MotionScene(BaseModel):
     height: int = 1920
     fps: int = 30
     palette: MotionPalette = Field(default_factory=MotionPalette)
+    flat_background: bool = False   # plain palette.bg behind the scene, so it can be keyed out
 
     def kinds(self) -> tuple[str, ...]:
         return THREE_KINDS if self.renderer == "three" else MANIM_KINDS
