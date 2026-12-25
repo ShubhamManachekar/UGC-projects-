@@ -37,7 +37,9 @@ export function onJobs(jobs, ended) {
   const was = job()?.id;
   cur.view.jobs = mine;
   if (ended.some((j) => j.video === vid())) {
+    const at = cur;
     api(`videos/${vid()}`).then((view) => {
+      if (at !== cur) return;                          // another screen was opened meanwhile
       const newest = view.takes[0]?.n;
       if (newest !== cur.view.takes[0]?.n) { cur.take = newest; cur.setup = false; }
       cur.view = view;
@@ -51,10 +53,11 @@ export function onJobs(jobs, ended) {
   return true;
 }
 
-async function change(path, options) {
-  const view = await attempt(() => api(`videos/${vid()}${path}`, options));
-  if (view) { cur.view = view; }
-  return view;
+/** Returns nothing when it failed, or when another screen was opened before the answer came. */
+async function change(path, options, at = cur) {
+  const view = await attempt(() => api(`videos/${at.view.id}${path}`, options));
+  if (view) at.view = view;
+  return at === cur ? view : undefined;
 }
 
 // ── the page ──────────────────────────────────────────────────────────────────
@@ -302,7 +305,7 @@ function scriptStart() {
     h("section", { class: "block" }, h("h2", {}, "Write it yourself"),
       field("Your words, one paragraph for each shot", own, "Put on-screen words in [square brackets] at the start. A script that Claude gave you in a chat can be pasted here as it is."),
       h("div", { class: "row" },
-        h("button", { type: "button", class: "main", onclick: async (e) => { if (await attempt(() => api(`videos/${vid()}/paste`, { method: "POST", body: { text: own.value } }).then((view) => { cur.view = view; typed.delete(id); return true; }), e.currentTarget)) { copyScript(); render(); } } }, "Turn into shots", h("span", { class: "price" }, "Free")),
+        h("button", { type: "button", class: "main", onclick: async (e) => { const button = e.currentTarget; button.disabled = true; if (await change("/paste", { method: "POST", body: { text: own.value } })) { typed.delete(id); copyScript(); render(); } button.disabled = false; } }, "Turn into shots", h("span", { class: "price" }, "Free")),
         h("button", { type: "button", class: "quiet", onclick: async (e) => { e.currentTarget.disabled = true; if (await change("/blank", { method: "POST", body: {} })) { copyScript(); render(); } } }, "Start with empty shots"))),
     h("section", { class: "block" }, h("h2", {}, "Have Claude write it with a key"),
       off && h("p", { class: "aside" }, off, " ", h("a", { href: "#/tools" }, "See how in Tools")),
@@ -430,8 +433,10 @@ function planRow(b, i) {
   const s = v.shots[i];
   const o = v.options;
   const set = async (body) => {
-    clearTimeout(saving);
-    if (!(await saveScript()) || !(await change(`/shots/${i}`, { method: "PATCH", body }))) return;
+    const at = cur;
+    const done = saveScript().then((ok) => ok && change(`/shots/${i}`, { method: "PATCH", body }, at));
+    sending = done.then(Boolean);
+    if (!(await done)) return;
     copyScript();
     around();
     drawDock();

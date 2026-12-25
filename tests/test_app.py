@@ -229,6 +229,29 @@ def test_a_name_you_typed_stays(app):
     assert videos.put_script(other["id"], written, order=[None] * 4).title == "A better title"
 
 
+def test_pictures_named_in_a_pasted_script_are_copied_in(app, tmp_path):
+    picture = tmp_path / "made earlier.png"
+    picture.write_bytes(b"picture")
+    script = videos.script_from_text(WORDS)
+    script.beats[1].broll = script.beats[2].broll = str(picture)
+    view = video_with(app, "```json\n" + script.model_dump_json() + "\n```")
+    assert set(view["pictures"]) == {"1", "2"} and not any(s["waiting"] for s in view["shots"])
+    picture.unlink()
+    assert len(videos.pictures(videos.get(view["id"]))) == 2
+
+
+@pytest.mark.skipif(not HAS_FFMPEG, reason="ffmpeg not installed")
+def test_a_clip_in_use_is_not_deleted_by_a_new_upload(app, monkeypatch):
+    vid = video_with(app)["id"]
+    clips = [app.upload_target(vid, "footage", "a.mp4") for _ in range(2)]
+    for clip in clips:
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=s=64x64:d=0.2", str(clip)], check=True)
+    app.uploaded(vid, "footage", clips[0])
+    monkeypatch.setattr(app.jobs, "busy", lambda _vid: True)            # the render began while this one was on its way
+    app.uploaded(vid, "footage", clips[1])
+    assert clips[0].is_file() and videos.get(vid).upload("footage") == clips[1]
+
+
 def test_the_music_credit_goes_into_the_caption(app):
     vid = video_with(app)["id"]
     (videos.get(vid).dir / "uploads").mkdir()
@@ -358,6 +381,30 @@ def test_tokens_are_counted_as_money(app, monkeypatch, capsys):
     model = config.providers().get("script", {}).get("model", "claude-sonnet-4-6")
     assert spent and spent[0] == pytest.approx(costs.prices()[model][0])
     assert len(app.view(vid)["shots"]) == 4
+
+
+def test_pictures_already_paid_for_are_kept_when_a_later_shot_fails(app, monkeypatch, capsys):
+    from ugc.visuals import broll
+
+    vid = video_with(app)["id"]
+    app.set_shot(vid, 1, {"tool": "photo"})
+    app.set_shot(vid, 2, {"tool": "clip"})
+
+    def picture(_prompt, out, **_kw):
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(b"x")
+        return out, "gemini"
+
+    def clip(*_a, **_kw):
+        raise RuntimeError("429 rate limit")
+
+    monkeypatch.setattr(broll, "generate_image", picture)
+    monkeypatch.setattr(broll, "pick_provider", lambda name: name)
+    monkeypatch.setattr("ugc.visuals.clips.omni_clip", clip)
+    done = worker.pictures(videos.get(vid), {"provider": "gemini"})
+    assert set(videos.pictures(videos.get(vid))) == {1, 2} and "Shot 3" in done["problems"][0]
+    spent = [json.loads(x[2:])["spent_usd"] for x in capsys.readouterr().out.splitlines() if "spent_usd" in x]
+    assert spent[-1] == pytest.approx(2 * costs.GEMINI_IMAGE_USD)
 
 
 # ── jobs ──────────────────────────────────────────────────────────────────────

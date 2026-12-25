@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import threading
 import unicodedata
 from datetime import datetime, timezone
@@ -268,6 +269,27 @@ def set_picture(video: Video, shot: int, path: Path | None) -> None:
         else:
             names[str(shot)] = path.resolve().relative_to((video.dir / "broll").resolve()).as_posix()
         write_json(video.dir / "pictures.json", names)
+
+
+def adopt_pictures(video_id: str) -> None:
+    """A script made elsewhere can name picture files that already exist. Copy them in, so they
+    count as this video's pictures and can be changed here like any other."""
+    video = get(video_id)
+    script, have = load_script(video), pictures(video)
+    if script is None:
+        return
+    found = False
+    for i, beat in enumerate(script.beats):
+        path = Path(beat.broll) if beat.broll else None
+        if i in have or path is None or path.suffix.lower() not in IMAGE_EXT | VIDEO_EXT or not path.is_file():
+            continue
+        dest = video.dir / "broll" / "yours" / f"picture-{store.new_id()[:8]}{path.suffix.lower()}"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, dest)
+        set_picture(video, i, dest)
+        beat.broll, found = "", True
+    if found:
+        put_script(video_id, script)
 
 
 _CTA = re.compile(r"\b(comment|follow|subscribe|save this|share this|dm me|link in bio)\b"
