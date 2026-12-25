@@ -12,6 +12,7 @@ import types
 from pathlib import Path
 
 import pytest
+import requests
 from typer.testing import CliRunner
 
 from ugc import auth, config
@@ -237,6 +238,10 @@ def test_the_launcher_opens_and_closes_the_app(tmp_path, goodbye):
     said = proc.stdout.readline()
     note = tmp_path / "home" / "content" / ".app.json"
     assert said.startswith("open http://127.0.0.1:") and json.loads(note.read_text())["link"] == said.split()[1]
+    with requests.Session() as page:                            # what it starts must not wait for the launcher
+        page.trust_env = False
+        assert page.get(said.split()[1], timeout=10).status_code == 200
+        assert page.get(said.split()[1].split("/open")[0] + "/api/services", timeout=100).status_code == 200
     second = launched(tmp_path)
     assert second.communicate(timeout=30)[0].strip() == said.strip() and second.returncode == 3
     _, trouble = proc.communicate(goodbye, timeout=30)

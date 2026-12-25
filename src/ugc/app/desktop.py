@@ -18,6 +18,7 @@ import threading
 import traceback
 import webbrowser
 from pathlib import Path
+from typing import TextIO
 
 RUNNING_ELSEWHERE = 3           # exit code: another copy of the app has this folder open
 
@@ -40,9 +41,20 @@ def folder_problem(home: Path) -> str | None:
     return None
 
 
-def listen(server) -> None:
+def launcher_only() -> TextIO:
+    """Keep the pipe from the launcher to ourselves. On Windows a program that is given a pipe
+    somebody is already waiting on hangs as it starts, so everything started from here gets an
+    empty input instead."""
+    pipe = os.fdopen(os.dup(0), encoding="utf-8", errors="replace")
+    empty = os.open(os.devnull, os.O_RDONLY)
+    os.dup2(empty, 0)
+    os.close(empty)
+    return pipe
+
+
+def listen(server, launcher: TextIO) -> None:
     """Do what the launcher says until it says close or is gone."""
-    for line in sys.stdin:
+    for line in launcher:
         if line.strip() == "open":
             show(server.link)
         elif line.strip() == "close":
@@ -59,6 +71,7 @@ def show(link: str) -> None:
 def main() -> int:
     from .. import config
 
+    launcher = launcher_only()
     problem = folder_problem(config.home())
     if problem:
         say("error", problem)
@@ -72,7 +85,7 @@ def main() -> int:
         return RUNNING_ELSEWHERE
     srv = server.start()
     try:
-        threading.Thread(target=listen, args=(srv,), name="ugc-launcher", daemon=True).start()
+        threading.Thread(target=listen, args=(srv, launcher), name="ugc-launcher", daemon=True).start()
         show(srv.link)
         say("open", srv.link)
         srv.serve_forever(poll_interval=0.3)
