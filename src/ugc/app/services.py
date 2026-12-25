@@ -83,7 +83,7 @@ def _stage() -> list[dict[str, Any]]:
     why = blender.available()
     found = blender.find()
     card = render.device(ask=False)
-    how = "" if why or not found else found[1] + (f" on your {card.split(' (')[0]}" if card else "")
+    how = "" if why or not found else f"with {found[1]}" + (f" on your {card.split(' (')[0]}" if card else "")
     who = catalog.CHARACTERS[catalog.default_character()]["name"].split(",")[0]
     pack = cutout.has_any(catalog.default_character())
     return [

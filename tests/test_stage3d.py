@@ -1,6 +1,7 @@
 """3D sets and the mascot. A stand-in plays Blender, so these run anywhere; one test at the end uses
 the real one when it is installed."""
 import io
+import itertools
 import json
 import os
 import shutil
@@ -195,6 +196,19 @@ def test_a_stopped_render_carries_on_and_is_never_made_twice(fake, tmp_path):
     assert not (shot.folder / "frames").exists()              # only the clip is kept
 
 
+def _frames(clip):
+    return int(subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0",
+                               str(clip)], capture_output=True, text=True, check=True).stdout)
+
+
+@FFMPEG
+@POSIX
+@pytest.mark.parametrize(("length", "quality", "frames"), [(1 / 30, "fast", 1), (0.5, "fast", 15), (0.7, "preview", 21)])
+def test_a_clip_has_every_frame(fake, length, quality, frames):
+    fake()
+    assert _frames(render.render_clip(StageScene(), length, quality=quality, width=270, height=480)) == frames
+
+
 @POSIX
 def test_a_changed_scene_is_another_render():
     a = render.shot_for(StageScene(set="train", light="lamp"), 3, "fast")
@@ -227,6 +241,30 @@ def test_the_time_is_measured_not_guessed():
     assert render.in_words(render.seconds_left(shot)) == "about 8 minutes"
 
 
+@FFMPEG
+@POSIX
+def test_the_command_line(fake, tmp_path):
+    from typer.testing import CliRunner
+
+    from ugc.cli import app as ugc_app
+
+    jobs = fake()
+
+    def ugc(*args):
+        out = CliRunner().invoke(ugc_app, ["stage", *map(str, args)])
+        return out.exit_code, " ".join(out.output.split())
+
+    assert "Blender 5.3 is ready" in ugc()[1]
+    assert "hotel_room" in ugc("list")[1] and "terrified" in ugc("list")[1]
+    assert ugc("look", "--set", "train", "--out", tmp_path / "a.jpg")[0] == 0 and (tmp_path / "a.jpg").is_file()
+    assert ugc("render", "--set", "train", "--who", "none", "--length", "0.3", "--quality", "preview", "--out", tmp_path / "a.mp4")[0] == 0
+    assert ugc("render", "--set", "moonbase")[0] == 2 and ugc("render", "--quality", "huge")[0] == 2
+    assert ugc("check", "train") == (0, "train: the mascot is in view through all 13 camera moves.") and jobs()[-1][0] == "check"
+    assert ugc("pack", _pack(tmp_path / "p.zip", "happy")) == (0, "36 pictures added.")
+    assert ugc("make-pack", tmp_path / "p.zip", "--out", tmp_path / "small.zip")[0] == 0
+    assert ugc("pack", tmp_path / "a.jpg")[0] == 1
+
+
 # ── the director ──────────────────────────────────────────────────────────────
 
 def test_the_director_picks_sets_from_the_words():
@@ -234,7 +272,7 @@ def test_the_director_picks_sets_from_the_words():
     assert [s.base.tool for s in plan.shots] == ["blender"] * 4
     assert [s.base.stage.set for s in plan.shots] == ["train", "train", "corridor", "corridor"]
     moves = [s.camera.move for s in plan.shots]
-    assert all(a != b for a, b in zip(moves, moves[1:], strict=False))
+    assert all(a != b for a, b in itertools.pairwise(moves))
     assert all(s.base.stage.character == "jugnu" for s in plan.shots)
 
 
@@ -432,6 +470,7 @@ def test_the_mascot_can_stand_in_front_of_your_own_picture(app, tmp_path):
     assert app.view(v["id"])["shots"][0]["stage"]["on"] is False
     stage = app.set_shot(v["id"], 0, {"guide": "left", "emotion": "happy"})["shots"][0]["stage"]
     assert stage["on"] and stage["scene"]["place"] == "left" and stage["scene"]["emotion"] == "happy"
+    assert app.view(v["id"])["shots"][0]["why"] == "You added this picture."
 
 
 def test_a_pack_goes_in_through_the_app(app, tmp_path):

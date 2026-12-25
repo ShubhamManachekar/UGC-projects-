@@ -274,7 +274,8 @@ def _wanted_device() -> str:
     return "cpu" if str((config.providers().get("stage3d") or {}).get("device") or "auto") == "cpu" else "auto"
 
 
-FINISH = ("scale={w}:{h}:flags=lanczos,unsharp=5:5:0.45:5:5:0,format=gbrp,curves=all='0/0 0.2/0.235 0.5/0.55 1/1',"
+# `blend` and `fps` swallow the last frame, so it is held a little longer and the clip cut to length
+FINISH = ("tpad=stop=2:stop_mode=clone,scale={w}:{h}:flags=lanczos,unsharp=5:5:0.45:5:5:0,format=gbrp,curves=all='0/0 0.2/0.235 0.5/0.55 1/1',"
           "split[pic][lit];[lit]scale={w4}:{h4},curves=all='0/0 0.62/0 1/0.85',gblur=sigma=9,scale={w}:{h}[glow];"
           "[pic][glow]blend=all_mode=screen:all_opacity=0.55,vignette=angle=PI/7,noise=alls=4:allf=t,format=yuv420p")
 
@@ -288,7 +289,8 @@ def finish(shot: Shot, frames: Path) -> None:
                           "-q:v", "3", str(part)])
     else:
         media.run_ffmpeg(["-framerate", str(shot.rate), "-start_number", "0", "-i", str(frames / "%05d.png"),
-                          "-filter_complex", f"{look},fps={shot.fps}", "-c:v", "libx264", "-preset", "medium", "-crf", "15",
+                          "-filter_complex", f"{look},fps={shot.fps}", "-frames:v", str(max(1, math.ceil(shot.length * shot.fps - 1e-6))),
+                          "-c:v", "libx264", "-preset", "medium", "-crf", "24" if shot.quality.name == "preview" else "15",
                           "-movflags", "+faststart", str(part)])
     os.replace(part, shot.result)
 

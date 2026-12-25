@@ -12,9 +12,11 @@ from .app.cli import Studio
 from .models import Status
 from .registry import available
 from .safety import load_policy
+from .stage3d.cli import app as stage_app
 
 app = typer.Typer(help="Make short videos: idea, script, shots, pictures, finished file. New here? Run: ugc app",
                   cls=Studio, no_args_is_help=True)
+app.add_typer(stage_app, name="stage")
 console = Console()
 
 

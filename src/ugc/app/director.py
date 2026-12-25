@@ -125,6 +125,9 @@ def build(video: videos.Video, script: DirectedScript, status: dict[str, str | N
         if path is not None:
             shot.layers = [Layer(tool="picture", source=str(path), text=beat.on_screen)]
             shot.fallback_from = ""
+            if not is_made_first(tool):                      # yours, so the director's reason no longer fits
+                shot.reason = "You added this picture."
+                shot.technique, shot.technique_note = technique_for("picture", None, shot.camera)
         elif "tool" in pick:
             spec = motion_for(tool, beat, out.width, out.height, shot.length) if tool in ("three", "manim") else None
             shot.layers = [Layer(tool=tool, text=beat.on_screen or beat.vo, prompt=beat.visual_proof or beat.broll,

@@ -44,6 +44,7 @@ interface, another agent, you by hand) can rely on this page and on
 | `prompt` | string | picture or clip prompt, with named looks (rule Q35) |
 | `source` | path | a file used as is: footage, a screen recording, your picture |
 | `motion` | object | a Three.js or Manim scene (see the README's motion section) |
+| `stage` | object | a 3D set or the mascot: `set`, `character` ("" for nobody), `emotion`, `emotion_to`, `light`, `light_to`, `change_at` (0 to 1, when both change), `camera`, `framing`, `amount`, `turn`, `place`. See [3d-sets.md](3d-sets.md) |
 | `box` | [x, y, width] | where an overlay sits, as shares of the frame |
 | `key_background` | bool | drop a motion scene's flat background so it sits on the picture |
 | `depth` | number | parallax: how much faster than the base the layer travels |
@@ -63,11 +64,16 @@ Parallax moves the base slowly and the overlays faster, so a flat picture gets d
 in front (`role: foreground`) get the same move, stronger by their `depth`, so they travel and grow
 faster than the layer behind. Words and keyed numbers over a picture sit on a dark plate.
 
+In a `blender` layer the set's own camera does the move (`stage.camera`, which also has `snap_zoom`,
+`vertigo` and `rise`), so ffmpeg adds none. `camera.move` holds the nearest move from the table.
+
 ## Tools
 | tool | what it makes | cost | needs |
 |---|---|---|---|
 | `card` | a designed title card | free | ffmpeg |
 | `three` | a 3D scene drawn in code | free | Node.js + `npm install` in `src/ugc/motion/js` |
+| `blender` | a 3D room with the mascot acting in it | free | Blender 4.0 or newer |
+| `mascot` | the mascot in front of a picture; only as an `overlay` | free | the mascot pack or Blender |
 | `manim` | numbers, charts, step diagrams | free | `pip install -e '.[motion]'` |
 | `picture` | your own picture, or a folder of pictures used as layers back to front | free | a file or folder |
 | `speaker`, `screen` | your footage, cut at the shot's time | free | a file |
