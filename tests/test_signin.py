@@ -24,7 +24,6 @@ def on(tmp_path, monkeypatch, no_real_signins):
     monkeypatch.setenv("UGC_WORKSPACE", str(tmp_path / "content"))
     monkeypatch.delenv("UGC_SIGNIN_CREW")
     monkeypatch.setenv("PATH", "")
-    monkeypatch.setattr(signin, "_usual_places", lambda _b: [])
 
 
 def says(code=0, out="", err=""):
@@ -204,9 +203,9 @@ def test_a_missing_tool_shows_its_one_install_command(tools, monkeypatch):
     found = {r["account"]: r for r in director.signin_rows()}
     assert {r["state"] for r in found.values()} == {"not_installed"}
     assert found["chatgpt"]["install"] == "npm install -g @openai/codex"
-    monkeypatch.setattr(sys, "platform", "win32")
-    assert signin.install_command("gemini") == "winget install -e --id Google.AntigravityCLI"
-    monkeypatch.undo()
+    with monkeypatch.context() as windows:
+        windows.setattr(sys, "platform", "win32")
+        assert signin.install_command("gemini") == "winget install -e --id Google.AntigravityCLI"
     with pytest.raises(Refused, match="didn't start"):
         App(owner=False).connect("gemini")
     with pytest.raises(Refused, match="Unknown"):
