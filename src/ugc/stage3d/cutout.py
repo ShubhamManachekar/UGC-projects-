@@ -69,6 +69,15 @@ def available(character: str = "") -> str | None:
     return f"{name}'s pictures aren't on this PC. Add the pack in Tools (`ugc stage pack FILE.zip`), or install Blender."
 
 
+def can_play(scene: StageScene) -> str | None:
+    """None when this mascot can show these feelings here, else why not."""
+    if not scene.character:
+        return "nobody is picked"
+    if not missing(scene.character, [scene.emotion, scene.emotion_to]) or blender.available() is None:
+        return None
+    return f"{catalog.CHARACTERS[scene.character]['name'].split(',')[0]}'s pictures for this aren't on this PC"
+
+
 # ── getting the pictures ──────────────────────────────────────────────────────
 
 def add_pack(path: str | Path, character: str = "") -> int:

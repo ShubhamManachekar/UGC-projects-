@@ -503,7 +503,9 @@ def test_quick_look_then_the_real_one_from_the_app(app, fake):
     assert "look" not in changed and not changed["finished"]
 
 
-def test_the_mascot_can_stand_in_front_of_your_own_picture(app, tmp_path):
+@POSIX
+def test_the_mascot_can_stand_in_front_of_your_own_picture(app, fake, tmp_path):
+    fake()
     v = story(app)
     pic = tmp_path / "content" / "videos" / v["id"] / "broll" / "a.png"
     pic.parent.mkdir(parents=True, exist_ok=True)
@@ -515,7 +517,9 @@ def test_the_mascot_can_stand_in_front_of_your_own_picture(app, tmp_path):
     assert app.view(v["id"])["shots"][0]["why"] == "You added this picture."
 
 
-def test_a_mascot_the_director_added_follows_your_picks(app):
+@POSIX
+def test_a_mascot_the_director_added_follows_your_picks(app, fake):
+    fake()
     from ugc.app import director
 
     v = story(app)
@@ -539,6 +543,35 @@ def test_a_mascot_the_director_added_follows_your_picks(app):
     assert not mascot()
     videos.set_picture(video, 0, None)
     assert app.view(v["id"])["shots"][0]["stage"]["kind"] == "set"           # and a 3D set doesn't mind that pick
+
+
+def test_a_mascot_without_pictures_is_left_out_not_a_failure(app, monkeypatch, tmp_path):
+    monkeypatch.setattr(blender, "available", lambda: "Blender is not installed.")
+    cutout.add_pack(_pack(tmp_path / "p.zip", "happy"))        # Jugnu's, and only this feeling
+    assert stage_app.catalogue(ready("mascot"))["guides"] == ["jugnu"]
+    status = ready("picture", "mascot", "card")
+
+    def shown(**scene):
+        plan = plan_shots(script(), status=ready("card"))
+        plan.shots[0].layers = [Layer(tool="picture", source=str(tmp_path / "a.png")), stage_pick.mascot_layer(StageScene(**scene))]
+        out = enforce(plan, status)
+        return [x.tool for x in out.shots[0].layers], out.notes
+
+    assert shown(emotion="happy")[0] == ["picture", "mascot"]
+    for scene in ({"emotion": "happy", "character": "mitti"}, {"emotion": "sad"}, {"emotion": "happy", "character": ""}):
+        layers, notes = shown(**scene)
+        assert layers == ["picture"] and "left the mascot out" in notes[-1]
+
+
+def test_only_the_headline_goes_over_a_set(app):
+    v = app.paste_script(app.create({"brief": "जुगनू", "style": "pictures"})["id"], "रात की आख़िरी लोकल में जुगनू अकेला था।\n\nवह डर गया।")
+    from ugc.app import director
+
+    video = videos.get(v["id"])
+    s = videos.load_script(video)
+    s.beats[0].on_screen = ""
+    base = director.build(video, s, ready("blender", "card")).shots[0].base
+    assert base.tool == "blender" and base.text == ""
 
 
 def test_a_changed_join_changes_how_long_the_shot_is(app):

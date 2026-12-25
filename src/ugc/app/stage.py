@@ -207,4 +207,5 @@ def catalogue(status: dict[str, str | None]) -> dict[str, Any]:
     return {**catalog.options(), "off": bool(status.get("blender")), "guide_off": bool(status.get("mascot")),
             "qualities": [{"id": k, "name": n, "about": a} for k, (n, a) in qualities.items()],
             "places": [{"id": "left", "name": "Left"}, {"id": "centre", "name": "Middle"}, {"id": "right", "name": "Right"}],
-            "on": list(CAN_HAVE_GUIDE)}
+            "on": list(CAN_HAVE_GUIDE),
+            "guides": [c for c in catalog.CHARACTERS if cutout.available(c) is None]}

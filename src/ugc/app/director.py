@@ -136,7 +136,7 @@ def build(video: videos.Video, script: DirectedScript, status: dict[str, str | N
             shot.fallback_from, shot.reason = "", "You chose this."
             shot.technique, shot.technique_note = technique_for(tool, spec, shot.camera)
         base = shot.base
-        if base.tool not in ("card", "three", "manim", "blender"):       # its title goes over it; the spoken words are captions
+        if base.tool not in ("card", "three", "manim"):       # its title goes over it; the spoken words are captions
             base.prompt, base.text = base.prompt or base.text, beat.on_screen
         if "move" in pick and base.tool != "blender":
             move = catalog.PLAIN_MOVE.get(pick["move"], pick["move"])

@@ -60,7 +60,7 @@ export function guideFields(s, i, o, set) {
   const none = { id: "none", name: "Nobody" };
   return h("section", { class: "stage", "aria-label": "Mascot over the picture" },
     field(`${who} in front of the picture`, select([none, ...o.places], on ? scene.place : "none", (guide) => set({ guide })), ready ? "Stands on top of the picture, moving. Quick to make." : `Needs ${who}'s pictures or Blender, see Tools.`),
-    on && acting(scene, { ...o, characters: o.characters.filter((c) => c.id !== "none") }, set), on && lighting({ ...scene, set: "" }, o, set));
+    on && acting(scene, { ...o, characters: o.characters.filter((c) => o.guides.includes(c.id) || c.id === scene.character) }, set), on && lighting({ ...scene, set: "" }, o, set));
 }
 
 export const qualityField = (o, value, pick) => field("Size of the 3D render", select(o.qualities, value, pick), o.qualities.find((q) => q.id === value)?.about);

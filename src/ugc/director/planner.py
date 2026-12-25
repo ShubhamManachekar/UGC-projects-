@@ -316,6 +316,9 @@ def enforce(plan: ShotPlan, status: dict[str, str | None] | None = None) -> Shot
                 shot.camera = stage_pick.camera_of(layer.stage)
             elif tool == "mascot":
                 layer = layer.model_copy(update={"stage": stage_pick.with_move(layer.stage, None)})
+                if why := stage_pick.cutout.can_play(layer.stage):
+                    plan.notes.append(f"Shot {shot.index + 1}: {why}; left the mascot out.")
+                    continue
             kept.append(layer)
         shot.layers = kept
         relabel(shot)
