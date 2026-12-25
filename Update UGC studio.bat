@@ -20,7 +20,10 @@ set "PY="
 if exist "venv\Scripts\python.exe" set "PY=venv\Scripts\python.exe"
 if exist ".venv\Scripts\python.exe" set "PY=.venv\Scripts\python.exe"
 rem Installed without a folder of its own: use the Python that has it.
-if not defined PY python -c "import ugc" >nul 2>nul && set "PY=python"
+if not defined PY (
+  python -c "import ugc" >nul 2>nul
+  if not errorlevel 1 set "PY=python"
+)
 if not defined PY goto check
 "%PY%" -c "import sys; from ugc.app import server; sys.exit(7 if server.already_open() else 0)" >nul 2>nul
 if %errorlevel%==7 goto open
