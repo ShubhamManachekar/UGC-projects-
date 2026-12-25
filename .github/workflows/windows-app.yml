@@ -29,17 +29,32 @@ jobs:
         with: {python-version: "3.14"}
       - name: Build the installer
         run: python packaging/windows/build.py
-      - name: The project's own tests, on Windows with the parts that ship
-        shell: pwsh
-        run: |
-          $env:PYTHONPATH = "$pwd\src;$pwd\dist\UGC studio\packages"
-          $env:PATH = "$pwd\dist\UGC studio\tools\ffmpeg;$env:PATH"
-          python -X utf8 -m pytest -q -p no:cacheprovider
       - run: |
           mkdir hand-over
           copy dist\*.exe, dist\*.sha256, packaging\windows\try_it.py, packaging\windows\try-requirements.txt hand-over
       - uses: actions/cache/save@v4
         with: {path: hand-over, key: "${{ env.BUILD }}"}
+
+  suite:
+    name: The project's own tests, on Windows with the parts that ship
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache/restore@v4
+        with: {path: hand-over, key: "${{ env.BUILD }}", fail-on-cache-miss: true}
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.14"}
+      - run: python -m pip install -q --disable-pip-version-check --require-hashes -r packaging/windows/build-requirements.txt
+      - shell: pwsh
+        run: |
+          $app = "$env:RUNNER_TEMP\UGC studio"
+          Start-Process (Get-ChildItem hand-over/*-setup.exe).FullName -Wait -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', "/DIR=`"$app`""
+          $env:PYTHONPATH = "$pwd\src;$app\packages"
+          $env:PATH = "$app\tools\ffmpeg;$env:PATH"
+          $env:PYTHONUTF8 = "1"            # as the app sets it for what it starts; the tests' pretend tools are Python
+          python -m pytest -q -p no:cacheprovider -rs --durations=8
 
   # Fresh machines that never see the project, only the installer and the script that uses it.
   use-it:
@@ -79,7 +94,7 @@ jobs:
           retention-days: 14
 
   draft-release:
-    needs: use-it
+    needs: [suite, use-it]
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'windows release')
