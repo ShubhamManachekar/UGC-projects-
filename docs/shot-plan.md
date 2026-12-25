@@ -58,7 +58,9 @@ interface, another agent, you by hand) can rely on this page and on
 
 Every move renders: ffmpeg zooms and crops each frame along the eased curve (`director/camera.py`).
 Three.js scenes also move their own 3D camera, so the director adds only a gentle push on top.
-Parallax moves the base slowly and the overlays faster, so a flat picture gets depth.
+Parallax moves the base slowly and the overlays faster, so a flat picture gets depth. Picture layers
+in front (`role: foreground`) get the same move, stronger by their `depth`, so they travel and grow
+faster than the layer behind. Words and keyed numbers over a picture sit on a dark plate.
 
 ## Tools
 | tool | what it makes | cost | needs |
@@ -66,12 +68,13 @@ Parallax moves the base slowly and the overlays faster, so a flat picture gets d
 | `card` | a designed title card | free | ffmpeg |
 | `three` | a 3D scene drawn in code | free | Node.js + `npm install` in `src/ugc/motion/js` |
 | `manim` | numbers, charts, step diagrams | free | `pip install -e '.[motion]'` |
-| `picture` | your own picture | free | a file |
+| `picture` | your own picture, or a folder of pictures used as layers back to front | free | a file or folder |
 | `speaker`, `screen` | your footage, cut at the shot's time | free | a file |
 | `gemini_image` | a Gemini picture | paid | `GEMINI_API_KEY` or Google sign-in |
 | `openai_image` | an OpenAI picture | paid | `OPENAI_API_KEY` |
 | `omni_clip` | a generated clip (Gemini Omni Flash) | paid | `GEMINI_API_KEY` or Google sign-in |
-| `codex_image`, `antigravity_image` | pictures through your ChatGPT or Gemini sign-in | your plan | slots only for now; they fall back |
+| `antigravity_image` | a Gemini picture through your Google sign-in (Antigravity, no key) | your plan's limits | `agy` installed and signed in, `crew_signin.enabled` |
+| `codex_image` | a picture through your ChatGPT sign-in | your plan | a slot until Codex pictures are tested; it falls back |
 
 A tool that can't run here is swapped for the next one in its fallback chain, ending at `card`, and
 the swap is written to `notes` and `fallback_from`. `ugc crew-status` lists what is ready.

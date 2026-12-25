@@ -13,10 +13,12 @@ from . import beatsync
 from .plan import Camera, Layer, PlannedShot, ShotPlan
 from .tools import TOOLS, resolve, tool_status
 
-VISUAL_TO_TOOL = {"face": "speaker", "screen": "screen", "slide": "card", "photo": "gemini_image",
+# Pictures go to your Google sign-in first (no key, plan limits), then the paid APIs.
+VISUAL_TO_TOOL = {"face": "speaker", "screen": "screen", "slide": "card", "photo": "antigravity_image",
                   "clip": "omni_clip"}
 
-THREE_NAMES = {"windows": ("Stacked pop-ups with overshoot", "windows land one by one and settle"),
+THREE_NAMES = {"stage": ("Lit set with a glowing core", "a warm light inside lights the stone around it"),
+               "windows": ("Stacked pop-ups with overshoot", "windows land one by one and settle"),
                "debris": ("Rigid-body debris", "pieces fall, tumble and come to rest"),
                "bars": ("Orbiting 3D bars", "the camera circles as the bars grow")}
 MANIM_NAMES = {"counter": ("Eased number roll", "the number counts up and slows as it lands"),
@@ -47,9 +49,42 @@ def first_number(text: str) -> float | None:
         return None
 
 
+MEDIA = {".png", ".jpg", ".jpeg", ".webp", ".mp4", ".mov", ".webm"}
+
+
+def picture_layers(text: str) -> list[str]:
+    """Files to use for a beat: one file, or a folder of pictures used as layers back to front
+    (sorted by name: 0_back.png, 1_mid.png, 2_front.png)."""
+    if not text:
+        return []
+    p = Path(text)
+    if p.is_file() and p.suffix.lower() in MEDIA:
+        return [str(p)]
+    if p.is_dir():
+        return [str(f) for f in sorted(p.iterdir()) if f.suffix.lower() in MEDIA]
+    return []
+
+
 def _is_file(text: str) -> bool:
-    return bool(text) and Path(text).suffix.lower() in {".png", ".jpg", ".jpeg", ".webp", ".mp4",
-                                                         ".mov", ".webm"} and Path(text).is_file()
+    return bool(picture_layers(text))
+
+
+# Words in a beat that ask for a camera move, so the move matches what the shot says.
+MOVE_WORDS = (("push_in", ("push in", "push-in", "zoom in", "closer")),
+              ("pull_out", ("pull back", "pull out", "zoom out", "reveal")),
+              ("parallax", ("parallax", "layers", "depth")),
+              ("orbit", ("orbit", "circle around", "around it")),
+              ("handheld", ("handheld", "hand-held", "caught on camera")),
+              ("tilt_up", ("tilt up", "look up")), ("tilt_down", ("tilt down", "look down")),
+              ("pan_left", ("pan left",)), ("pan_right", ("pan right", "pan across")))
+
+
+def move_from_text(*texts: str) -> str | None:
+    blob = " ".join(t.lower() for t in texts if t)
+    for move, words in MOVE_WORDS:
+        if any(w in blob for w in words):
+            return move
+    return None
 
 
 def wanted_tool(beat: Beat, footage: dict[str, str]) -> tuple[str, str]:
@@ -69,7 +104,7 @@ def wanted_tool(beat: Beat, footage: dict[str, str]) -> tuple[str, str]:
     if beat.kind == BeatKind.PROOF:
         if "screen" in footage:
             return "screen", "proof is clearest as the real screen"
-        return "gemini_image", "proof needs a picture of the thing itself"
+        return "antigravity_image", "proof needs a picture of the thing itself"
     if beat.kind == BeatKind.CTA and "speaker" in footage:
         return "speaker", "the ask lands better from a face"
     return "card", "a short headline card keeps the list moving"
@@ -84,7 +119,7 @@ def motion_for(tool: str, beat: Beat, width: int, height: int, length: float) ->
                            title=beat.label or "", values=[n] if n is not None else [],
                            labels=[] if n is not None else [beat.on_screen or beat.vo[:30]])
     else:
-        kind = "bars" if beat.kind == BeatKind.PAYOFF else "debris"
+        kind = {BeatKind.PAYOFF: "bars", BeatKind.HOOK: "stage"}.get(beat.kind, "debris")
         spec = MotionScene(renderer="three", kind=kind, title=beat.on_screen,
                            subtitle=beat.label)
     spec.renderer = tool  # type: ignore[assignment]
@@ -96,6 +131,11 @@ def motion_for(tool: str, beat: Beat, width: int, height: int, length: float) ->
 
 def choose_camera(beat: Beat, tool: str, has_overlay: bool, n_item: int, prev: str | None) -> Camera:
     k = beat.kind
+    asked = move_from_text(beat.shot, beat.on_screen)
+    if asked:                                   # the shot or its words name the move
+        strength = {"push_in": 0.14, "pull_out": 0.16, "parallax": 0.10, "orbit": 0.12,
+                    "handheld": 0.05}.get(asked, 0.12)
+        return Camera(move=asked, strength=strength, shake_px=9 if asked == "handheld" else 0)
     if has_overlay and TOOLS[tool].makes == "picture":
         cam = Camera(move="parallax", strength=0.10)
     elif tool in ("three", "manim"):
@@ -128,7 +168,12 @@ def technique_for(tool: str, spec: MotionScene | None, cam: Camera) -> tuple[str
     notes = {"parallax": "the front layer slides faster, so the picture gets depth",
              "handheld": "a small shake makes it feel caught on camera",
              "pull_out": "pulling back shows the whole result",
-             "push_in": "moving closer tells you where to look"}
+             "push_in": "moving closer tells you where to look",
+             "tilt_up": "tilting up shows what sits above", "tilt_down": "tilting down lands on the detail",
+             "pan_left": "the frame travels sideways across the scene",
+             "pan_right": "the frame travels sideways across the scene",
+             "orbit": "circling the subject shows it from more than one side",
+             "static": "a still frame lets the words land"}
     return name, notes.get(cam.move, "the frame keeps moving so the eye stays with it")
 
 
@@ -160,15 +205,19 @@ def plan_shots(script: DirectedScript, *, footage: dict[str, str] | None = None,
         end = starts[i + 1] if i + 1 < len(starts) else total
         length = end - start
         want, why = wanted_tool(beat, footage)
-        source = beat.broll if _is_file(beat.broll) else footage.get(want, "")
+        files = picture_layers(beat.broll)
+        source = files[0] if files else footage.get(want, "")
         tool, swapped = resolve(want, status, has_source=bool(source))
         if swapped:
             notes.append(f"Shot {i + 1}: {swapped}; used {tool}.")
         spec = motion_for(tool, beat, width, height, length) if tool in ("three", "manim") else None
-        base = Layer(tool=tool, text=beat.on_screen or beat.vo, prompt=beat.broll if not
-                     _is_file(beat.broll) else "", source=source if TOOLS[tool].needs_source else "",
-                     motion=spec)
+        base = Layer(tool=tool, text=beat.on_screen or beat.vo,
+                     prompt="" if files else beat.broll,
+                     source=source if TOOLS[tool].needs_source else "", motion=spec)
         layers = [base]
+        if tool == "picture":
+            layers += [Layer(tool="picture", role="foreground", source=f, depth=float(d))
+                       for d, f in enumerate(files[1:], start=1)]
         n = first_number(beat.on_screen)
         if (n is not None and tool not in ("manim", "three") and status.get("manim") is None):
             layers.append(Layer(tool="manim", role="overlay", box=(0.10, 0.02, 0.80),
@@ -225,4 +274,14 @@ def enforce(plan: ShotPlan, status: dict[str, str | None] | None = None) -> Shot
                     layer = layer.model_copy(update={"motion": spec})
             kept.append(layer)
         shot.layers = kept
+        relabel(shot)
     return plan
+
+
+def relabel(shot: PlannedShot) -> None:
+    """Keep a camera-move label in step with the move the shot really makes."""
+    names = set(MOVE_NAMES.values())
+    if shot.technique in names and shot.technique != MOVE_NAMES[shot.camera.move]:
+        tool = shot.base.tool
+        shot.technique, shot.technique_note = technique_for(
+            tool, shot.base.motion if tool in ("three", "manim") else None, shot.camera)

@@ -301,3 +301,122 @@ def test_crew_runs_real_processes(tmp_path, monkeypatch):
            "claude_bin": "claude", "codex_bin": "codex-missing", "agy_bin": "agy"}
     res = Crew(cfg).dispatch("picture_prompt", "temple")
     assert res.worker == "gemini" and "Teal rim light" in res.text
+
+
+# ── pictures through a signed-in tool ─────────────────────────────────────────
+
+@pytest.mark.skipif(not FFMPEG, reason="ffmpeg not installed")
+def test_antigravity_picture_is_waited_for_and_fitted(tmp_path):
+    """A stand-in `agy` saves a 756x1344 picture (what the PC test got); it comes back 1080x1920."""
+    from ugc.director.signin_pictures import antigravity_picture
+
+    seen = {}
+
+    def fake_run(cmd, **kw):
+        seen["cmd"], seen["cwd"], seen["timeout"] = cmd, kw["cwd"], kw["timeout"]
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i",
+                        "color=teal:s=756x1344:d=1", "-frames:v", "1",
+                        str(Path(kw["cwd"]) / "picture.png")], check=True)
+        return subprocess.CompletedProcess(cmd, 0, json.dumps({"status": "success"}), "")
+
+    cfg = {"agy_bin": "agy", "picture_timeout_sec": 200, "agy_picture_args": []}
+    out = antigravity_picture("a temple on a cliff at dawn", tmp_path / "pic", run=fake_run, cfg=cfg)
+    probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=width,height",
+                            "-of", "csv=p=0", str(out)], capture_output=True, text=True, check=True)
+    assert probe.stdout.strip() == "1080,1920"
+    assert seen["cmd"][:2] == ["agy", "-p"] and "--print-timeout" in seen["cmd"]
+    assert seen["timeout"] >= 200                      # waits as long as agy is allowed to run
+    assert Path(seen["cwd"]) != tmp_path               # runs in its own empty folder
+
+
+def test_antigravity_picture_reports_no_file(tmp_path):
+    from ugc.director.signin_pictures import SigninPictureError, antigravity_picture
+
+    def fake_run(cmd, **kw):
+        return subprocess.CompletedProcess(cmd, 0, "{}", "")
+
+    with pytest.raises(SigninPictureError, match="without saving"):
+        antigravity_picture("x", tmp_path / "p", run=fake_run, cfg={"agy_bin": "agy"})
+
+
+def test_pictures_prefer_the_google_signin(monkeypatch):
+    from ugc.director import planner
+
+    beat = demo().beats[1].model_copy(update={"visual": "photo", "broll": "", "claim": "x",
+                                               "visual_proof": "y"})
+    assert planner.wanted_tool(beat, {})[0] == "antigravity_image"
+    st = READY | {"antigravity_image": None}
+    assert resolve("antigravity_image", st) == ("antigravity_image", "")
+    assert resolve("gemini_image", st)[0] == "antigravity_image"     # no key: use the sign-in
+    off = READY | {"antigravity_image": "off"}
+    assert resolve("antigravity_image", off)[0] == "card"
+
+
+# ── words on cards always fit ─────────────────────────────────────────────────
+
+LONG_EN = ("the front layer slides faster than the one behind it, so a flat picture suddenly "
+           "gets real depth and the eye stays with it")
+HINDI = "आगे की परत पीछे वाली से तेज़ चलती है, इसलिए सपाट तस्वीर में गहराई आ जाती है"
+
+
+@pytest.mark.parametrize("note", [LONG_EN, HINDI, ""])
+@pytest.mark.parametrize("width,height", [(1080, 1920), (720, 1280)])
+def test_technique_card_words_fit_the_box(note, width, height):
+    from ugc.director.cards import SAFE_BOTTOM, technique_layout
+    from ugc.director.fonts import text_width
+
+    cl = technique_layout("Two-layer parallax with a very long technique name", note, "02/05",
+                          width, height)
+    assert cl.x >= 0 and cl.x + cl.w <= width
+    for line in cl.lines:
+        assert text_width(line.text, line.size) <= cl.inner_width() + 1
+        assert cl.y <= line.y and line.y + line.size <= cl.y + cl.h
+    assert cl.y + cl.h <= height * (1 - SAFE_BOTTOM) + 1
+
+
+def test_card_avoids_a_diagram():
+    from ugc.director.cards import technique_layout
+
+    cl = technique_layout("Step diagram build", "each step appears in order", "", 1080, 1920,
+                          avoid=(240, 690, 600, 730))
+    assert cl.y + cl.h <= 690 or cl.y >= 690 + 730
+
+
+def test_width_estimate_is_not_smaller_than_the_real_font():
+    """Checks the estimate against the real fonts when Pillow is installed (it is optional)."""
+    pil = pytest.importorskip("PIL.ImageFont")
+    from ugc.director.fonts import font_for, text_width
+
+    for text in (LONG_EN, "Gerstner waves turn a blue sheet into an ocean", HINDI):
+        font = pil.truetype(str(font_for(text)), 40)
+        assert text_width(text, 40) >= font.getlength(text) * 0.98, text
+
+
+def test_headline_on_pictures_has_a_readable_plate():
+    """Text over a picture sits on a dark plate. Worst case is a white picture behind the plate:
+    the blended plate must still give the ink and the accent number enough contrast."""
+    from ugc.director.render import PLATE, PLATE_ALPHA
+    from ugc.quality.checks import contrast_ratio
+
+    plate = int(PLATE, 0)
+    rgb = [(plate >> s) & 255 for s in (16, 8, 0)]
+    blended = "".join(f"{round(c * PLATE_ALPHA + 255 * (1 - PLATE_ALPHA)):02x}" for c in rgb)
+    assert contrast_ratio("#f4f1ea", f"#{blended}") >= 4.5           # headline ink
+    assert contrast_ratio("#ff5a36", f"#{blended}") >= 3.0           # large accent numbers
+
+
+def test_move_follows_the_words_and_labels_follow_the_move():
+    plan = plan_shots(demo(), status=READY)
+    assert plan.shots[1].camera.move == "push_in"                    # "Push in on what matters"
+    assert plan.shots[1].technique == "Slow push-in"
+    plan.shots[1].camera = Camera(move="tilt_up")
+    fixed = enforce(plan, READY)
+    assert fixed.shots[1].technique == "Tilt reveal"
+
+
+def test_parse_bbox():
+    from ugc.director.render import parse_bbox
+
+    line = "[Parsed_bbox_0] x1:453 x2:626 w:174 h:246 crop=174:246:453:837 drawbox=453:837:174:246"
+    assert parse_bbox(line) == (453, 837, 174, 246)
+    assert parse_bbox("nothing here") is None

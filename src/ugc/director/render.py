@@ -6,11 +6,14 @@ only when the plan asks for them and they are set up; `enforce` has already swap
 """
 from __future__ import annotations
 
+import re
 import shutil
 from pathlib import Path
 
 from ..editor import media
 from .camera import camera_filter, overlay_x
+from .cards import technique_layout
+from .fonts import font_for
 from .plan import Layer, PlannedShot, ShotPlan
 from .planner import enforce
 
@@ -61,6 +64,11 @@ def make_source(layer: Layer, shot: PlannedShot, plan: ShotPlan, work: Path, tag
     if tool in ("speaker", "screen", "picture"):
         src = Path(layer.source)
         return src, src.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}
+    if tool == "antigravity_image":
+        from .signin_pictures import antigravity_picture
+
+        return antigravity_picture(layer.prompt or layer.text, work / f"{tag}.png",
+                                   width=plan.width, height=plan.height), True
     if tool in ("gemini_image", "openai_image"):
         from ..visuals.images import generate_image
 
@@ -81,41 +89,96 @@ def make_source(layer: Layer, shot: PlannedShot, plan: ShotPlan, work: Path, tag
 
 def _card_filters(shot: PlannedShot, plan: ShotPlan, work: Path, tag: str) -> list[str]:
     """Technique card (reels 20 and 22): optional STEP 02/05 with a segmented bar, the
-    technique's name and one plain line. Sits in the safe zone, fades in."""
+    technique's name and one plain line, sized to fit its box, in the safe zone, fading in."""
     if not shot.technique:
         return []
-    w, h = plan.width, plan.height
-    k = w / 1080
-    x0, y0, bw = int(70 * k), int(h * 0.60), int(640 * k)
-    lines = [("name", shot.technique, int(54 * k), INK), ("note", shot.technique_note, int(30 * k),
-                                                         "0xd8d4cc")]
-    has_step = bool(shot.step)
-    bh = int((190 if has_step else 140) * k + (0 if shot.technique_note else -40 * k))
-    out = [(f"drawbox=x={x0}:y={y0}:w={bw}:h={bh}:color=0x15161c@0.72:t=fill:"
+    k = plan.width / 1080
+    avoid = None
+    if shot.base.tool == "manim":                  # keep the card off the diagram
+        src = work / f"{tag}_0.mp4"
+        avoid = content_box(src) if src.is_file() else None
+    elif shot.base.tool == "three" and shot.base.motion and not shot.base.motion.title:
+        # An untitled 3D scene fills the middle and bottom: put the card at the top.
+        avoid = (0, int(plan.height * 0.3), plan.width, int(plan.height * 0.65))
+    cl = technique_layout(shot.technique, shot.technique_note, shot.step, plan.width, plan.height,
+                          avoid=avoid)
+    font = f"{tag}_font.ttf"
+    shutil.copy(font_for(f"{shot.technique} {shot.technique_note}"), work / font)
+    out = [(f"drawbox=x={cl.x}:y={cl.y}:w={cl.w}:h={cl.h}:color=0x15161c@0.78:t=fill:"
             f"enable='gte(t,0.15)'")]
-    font = "_font.ttf"
-    y = y0 + int(24 * k)
     alpha = "alpha='min(1,max(0,(t-0.15)/0.3))'"
-    if has_step:
+    if cl.step:
+        cur, total = cl.step
         (work / f"{tag}_step.txt").write_text(f"STEP {shot.step}", encoding="utf-8")
         out.append(f"drawtext=fontfile={font}:textfile={tag}_step.txt:fontsize={int(26 * k)}:"
-                   f"fontcolor={ACCENT}:x={x0 + int(28 * k)}:y={y}:{alpha}")
-        cur, total = (int(p) for p in shot.step.split("/"))
-        seg_x = x0 + int(250 * k)
-        seg_w = max(6, int((bw - 280 * k) / max(total, 1)) - int(6 * k))
+                   f"fontcolor={ACCENT}:x={cl.x + cl.pad}:y={cl.step_y}:{alpha}")
+        seg_x = cl.x + cl.pad + int(200 * k)
+        gap = int(6 * k)
+        seg_w = max(6, (cl.x + cl.w - cl.pad - seg_x) // max(total, 1) - gap)
         for s in range(total):
             col = ACCENT if s < cur else "0x8a8a92"
-            out.append(f"drawbox=x={seg_x + s * (seg_w + int(6 * k))}:y={y + int(10 * k)}:"
+            out.append(f"drawbox=x={seg_x + s * (seg_w + gap)}:y={cl.step_y + int(10 * k)}:"
                        f"w={seg_w}:h={max(3, int(6 * k))}:color={col}:t=fill:enable='gte(t,0.15)'")
-        y += int(48 * k)
-    for key, text, size, col in lines:
-        if not text:
-            continue
-        (work / f"{tag}_{key}.txt").write_text(text, encoding="utf-8")
-        out.append(f"drawtext=fontfile={font}:textfile={tag}_{key}.txt:fontsize={size}:"
-                   f"fontcolor={col}:x={x0 + int(28 * k)}:y={y}:{alpha}")
-        y += int(size * 1.35)
+    for i, line in enumerate(cl.lines):
+        name = f"{tag}_{line.key}{i}.txt"
+        (work / name).write_text(line.text, encoding="utf-8")
+        col = INK if line.key == "name" else "0xd8d4cc"
+        out.append(f"drawtext=fontfile={font}:textfile={name}:fontsize={line.size}:"
+                   f"fontcolor={col}:x={line.x}:y={line.y}:{alpha}")
     return out
+
+
+def _headline_filters(shot: PlannedShot, plan: ShotPlan, work: Path, tag: str) -> list[str]:
+    """A picture or footage carries no words, so the beat's headline is set on it, near the top
+    of the safe zone, on a dark plate so it reads over any picture."""
+    text = shot.base.text if needs_plate(shot) else ""
+    if not text.strip():
+        return []
+    from .cards import layout
+    from .fonts import text_width
+
+    w, h = plan.width, plan.height
+    lines, size = layout(text, w, fit=0.78, max_lines=3, max_size=w * 0.085)
+    lead = int(size * 1.25)
+    pad = int(size * 0.45)
+    tw = int(max(text_width(line, size) for line in lines))
+    top = max(int(h * 200 / 1920) + pad, int(h * 0.13))
+    font = f"{tag}_hfont.ttf"
+    shutil.copy(font_for(text), work / font)
+    out = [(f"drawbox=x={(w - tw) // 2 - pad}:y={top - pad}:w={tw + 2 * pad}:"
+            f"h={len(lines) * lead + 2 * pad - int(size * 0.25)}:color={PLATE}@{PLATE_ALPHA}:t=fill")]
+    for i, line in enumerate(lines):
+        name = f"{tag}_h{i}.txt"
+        (work / name).write_text(line, encoding="utf-8")
+        out.append(f"drawtext=fontfile={font}:textfile={name}:fontsize={size}:fontcolor={INK}:"
+                   f"x=(w-text_w)/2:y={top + i * lead}")
+    return out
+
+
+PLATE = "0x0d0f16"
+PLATE_ALPHA = 0.82
+
+
+def content_box(video: Path) -> tuple[int, int, int, int] | None:
+    """(x, y, w, h) of what a motion scene draws on its flat background, from its last frame."""
+    proc = media.run_ffmpeg(["-sseof", "-0.2", "-i", str(video), "-frames:v", "1", "-vf",
+                             "bbox=min_val=45", "-f", "null", "-"])
+    return parse_bbox(proc.stderr)
+
+
+def parse_bbox(stderr: str) -> tuple[int, int, int, int] | None:
+    """(x, y, w, h) from the last `crop=w:h:x:y` that ffmpeg's bbox filter printed."""
+    found = re.findall(r"crop=(\d+):(\d+):(\d+):(\d+)", stderr)
+    if not found:
+        return None
+    w, h, x, y = (int(v) for v in found[-1])
+    return (x, y, w, h) if w > 0 and h > 0 else None
+
+
+def needs_plate(shot: PlannedShot) -> bool:
+    """Words or numbers keyed over a picture, footage or clip get a dark plate behind them, so
+    they read against any picture (contrast, rule Q9)."""
+    return shot.base.tool not in ("card", "three", "manim")
 
 
 def render_shot(shot: PlannedShot, plan: ShotPlan, work: Path, *, head: float = 0.0,
@@ -124,10 +187,13 @@ def render_shot(shot: PlannedShot, plan: ShotPlan, work: Path, *, head: float = 
     tag = f"s{shot.index:02d}"
     args: list[str] = []
     filters: list[str] = []
+    sources: list[Path] = []
     for j, layer in enumerate(shot.layers):
         src, still = make_source(layer, shot, plan, work, f"{tag}_{j}", length)
+        sources.append(src)
         if still:
-            args += ["-loop", "1", "-framerate", str(plan.fps), "-t", f"{length:.3f}", "-i", str(src.resolve())]
+            args += ["-loop", "1", "-framerate", str(plan.fps), "-t", f"{length:.3f}", "-i",
+                     str(src.resolve())]
         else:
             seek = (shot.start - head) if layer.tool in ("speaker", "screen") else 0.0
             args += ["-ss", f"{max(0.0, seek):.3f}", "-t", f"{length:.3f}", "-i", str(src.resolve())]
@@ -135,16 +201,40 @@ def render_shot(shot: PlannedShot, plan: ShotPlan, work: Path, *, head: float = 
     filters.append(f"[0:v]fps={plan.fps},{cam},format=yuv420p[v0]")
     last = "v0"
     for j, layer in enumerate(shot.layers[1:], start=1):
+        if layer.role == "foreground":
+            # A picture layer in front: same move, stronger, so it travels and grows faster
+            # than the layer behind it (real parallax).
+            fcam = shot.camera.model_copy(update={
+                "strength": min(0.6, shot.camera.strength * (1 + 0.7 * layer.depth) + 0.02),
+                "shake_px": shot.camera.shake_px * (1 + 0.5 * layer.depth)})
+            ff = camera_filter(fcam, length, plan.width, plan.height)
+            filters.append(f"[{j}:v]fps={plan.fps},format=yuva420p,{ff},format=yuva420p[o{j}]")
+            filters.append(f"[{last}][o{j}]overlay=x=0:y=0:shortest=1[v{j}]")
+            last = f"v{j}"
+            continue
         bx, by, bw = layer.box
         ow = int(plan.width * bw) // 2 * 2
-        key = ",colorkey=0x11131a:0.12:0.08" if layer.key_background and layer.tool in (
-            "three", "manim") else ""
+        keyed = layer.key_background and layer.tool in ("three", "manim")
+        key = ",colorkey=0x11131a:0.12:0.08" if keyed else ""
         filters.append(f"[{j}:v]fps={plan.fps},scale={ow}:-2{key},format=yuva420p[o{j}]")
         x = overlay_x(shot.camera, length, plan.width * bx, plan.width, layer.depth + 1.0)
-        filters.append(f"[{last}][o{j}]overlay=x='{x}':y={int(plan.height * by)}:eval=frame:"
-                       f"shortest=1[v{j}]")
+        y = int(plan.height * by)
+        if keyed and needs_plate(shot):
+            box = content_box(sources[j])
+            if box:
+                scale = ow / (layer.motion.width if layer.motion else plan.width)
+                bx0, by0, bw0, bh0 = (int(v * scale) for v in box)
+                padp = int(0.05 * plan.width)
+                pw, ph = (bw0 + 2 * padp) // 2 * 2, (bh0 + 2 * padp) // 2 * 2
+                filters.append(f"color=c={PLATE}@{PLATE_ALPHA}:s={pw}x{ph}:r={plan.fps}:"
+                               f"d={length:.3f},format=yuva420p[p{j}]")
+                filters.append(f"[{last}][p{j}]overlay=x='{x}+{bx0 - padp}':y={y + by0 - padp}:"
+                               f"eval=frame[q{j}]")
+                last = f"q{j}"
+        filters.append(f"[{last}][o{j}]overlay=x='{x}':y={y}:eval=frame:shortest=1[v{j}]")
         last = f"v{j}"
-    card = _card_filters(shot, plan, work, tag) if cards else []
+    card = (_headline_filters(shot, plan, work, tag) + _card_filters(shot, plan, work, tag)
+            if cards else [])
     final = f"[{last}]" + (",".join(card) if card else "null") + ",setsar=1,format=yuv420p[out]"
     filters.append(final)
     out = work / f"{tag}.mp4"
@@ -189,14 +279,11 @@ def join(plan: ShotPlan, clips: list[Path], out: Path, work: Path) -> Path:
 def render_plan(plan: ShotPlan, out: str | Path, *, work: str | Path | None = None,
                 status: dict[str, str | None] | None = None, cards: bool = True) -> Path:
     """Render the whole plan to `out` (mp4). Returns the path."""
-    from ..editor.render import find_font
-
     plan = enforce(plan, status)
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     work = (Path(work) if work else out.parent / f"{out.stem}_shots").resolve()
     work.mkdir(parents=True, exist_ok=True)
-    shutil.copy(find_font(), work / "_font.ttf")
     clips = []
     for i, shot in enumerate(plan.shots):
         head, tail = _ext(plan, i)

@@ -59,6 +59,12 @@ def _omni() -> str | None:
     return None if has_google() else "no GEMINI_API_KEY or Google sign-in (Omni Flash)"
 
 
+def _antigravity() -> str | None:
+    from .signin_pictures import antigravity_ready
+
+    return antigravity_ready()
+
+
 def _later(what: str) -> Callable[[], str | None]:
     return lambda: f"{what}: being set up on the PC; not built yet"
 
@@ -78,19 +84,21 @@ TOOLS: dict[str, Tool] = {t.name: t for t in [
     Tool("manim", "Numbers, charts and diagrams (Manim)", "video", "free", "none",
          ("number", "chart", "steps"), ("card",), check=_manim),
     Tool("gemini_image", "Gemini picture", "picture", "paid", "api key or sign-in",
-         ("scene", "product", "illustration"), ("openai_image", "card"), check=_gemini),
+         ("scene", "product", "illustration"), ("antigravity_image", "openai_image", "card"),
+         check=_gemini),
     Tool("openai_image", "OpenAI picture", "picture", "paid", "api key",
-         ("scene", "product", "illustration"), ("gemini_image", "card"), check=_openai),
+         ("scene", "product", "illustration"), ("antigravity_image", "gemini_image", "card"),
+         check=_openai),
     Tool("omni_clip", "Generated video clip (Gemini Omni Flash)", "video", "paid", "api key or sign-in",
          ("action", "atmosphere"), ("gemini_image", "openai_image", "card"), check=_omni),
-    # Signed-in picture tools on the PC (OpenAI Codex, Google Antigravity). Slots only: their
-    # command-line tools don't make pictures in a scriptable way yet, so they fall back.
+    # Signed-in picture tools on your PC, no key: Antigravity on your Google sign-in (tested on
+    # the PC), Codex on your ChatGPT sign-in (picture making not tested yet, so a slot only).
+    Tool("antigravity_image", "Gemini picture via your Google sign-in (Antigravity)", "picture",
+         "plan", "sign-in", ("scene", "product", "illustration"),
+         ("gemini_image", "openai_image", "card"), check=_antigravity),
     Tool("codex_image", "Picture via signed-in ChatGPT (Codex)", "picture", "plan", "sign-in",
-         ("scene", "illustration"), ("openai_image", "gemini_image", "card"),
+         ("scene", "illustration"), ("antigravity_image", "openai_image", "gemini_image", "card"),
          check=_later("Codex picture making")),
-    Tool("antigravity_image", "Picture via signed-in Gemini (Antigravity)", "picture", "plan",
-         "sign-in", ("scene", "illustration"), ("gemini_image", "openai_image", "card"),
-         check=_later("Antigravity picture making")),
 ]}
 
 

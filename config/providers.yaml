@@ -73,3 +73,7 @@ crew_signin:
   claude_bin: claude
   codex_bin: codex
   agy_bin: agy
+  # Pictures through Antigravity on your Google sign-in (the `antigravity_image` tool), no key.
+  # The PC test took about 100 s and ~1% of the five-hour limit per picture.
+  picture_timeout_sec: 300
+  agy_picture_args: []      # extra agy flags your PC test needed to save the file, if any

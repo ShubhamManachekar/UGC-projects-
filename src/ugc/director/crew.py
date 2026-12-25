@@ -72,7 +72,8 @@ USES = {
 }
 
 DEFAULTS = {"enabled": False, "prefer": "signin", "timeout_sec": 600, "max_redos": 1,
-            "claude_bin": "claude", "codex_bin": "codex", "agy_bin": "agy"}
+            "claude_bin": "claude", "codex_bin": "codex", "agy_bin": "agy",
+            "picture_timeout_sec": 300, "agy_picture_args": []}
 
 
 def settings() -> dict:

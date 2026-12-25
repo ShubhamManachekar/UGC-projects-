@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 Renderer = Literal["three", "manim"]
 
-THREE_KINDS = ("windows", "debris", "bars")      # code-drawn 3D (reel 16 style)
+THREE_KINDS = ("windows", "debris", "bars", "stage")   # code-drawn 3D; stage = lit set (reel 22)
 MANIM_KINDS = ("counter", "bars", "steps")       # animated numbers, charts and diagrams
 
 

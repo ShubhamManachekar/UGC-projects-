@@ -174,6 +174,9 @@ ugc crew-status
 ```
 
 With `--music` the cuts snap to the beat (librosa when installed: `pip install -e '.[beats]'`).
+A beat's `broll` can be a folder of pictures (`0_back.png`, `1_mid.png`, `2_front.png`): they become
+layers that move at different speeds. `python examples/make_demo_art.py` draws two such sets for the
+demo, and Three.js has a lit set (`kind: stage`) with a glowing core that lights the stone around it.
 The plan is plain JSON, described in [docs/shot-plan.md](docs/shot-plan.md). With `--crew`, Opus
 rewrites the plan and Sonnet, Haiku, Gemini and ChatGPT fill in the parts that suit them, through
 your own sign-ins on your PC: see [docs/crew-signin.md](docs/crew-signin.md). It is off until
@@ -199,7 +202,7 @@ loudness, music licence) on every `ugc edit`, `ugc crew` and `ugc lyric-video` r
 | Claude | `ANTHROPIC_API_KEY` | `ant auth login` (Claude Console). Claude.ai subscription logins are not allowed for third-party apps. |
 | Gemini | `GEMINI_API_KEY` | Google OAuth via Application Default Credentials (`pip install -e '.[google]'`, then `gcloud auth application-default login --client-id-file=client_secret.json --scopes=...`, see `.env.example`). |
 | OpenAI | `OPENAI_API_KEY` | None for the API. "Sign in with ChatGPT" covers Codex only. |
-| Crew on your PC | as above | Claude Code, Codex and Antigravity with your own plans ([docs/crew-signin.md](docs/crew-signin.md)); off by default. |
+| Crew and pictures on your PC | as above | Claude Code, Codex and Antigravity with your own plans; Gemini pictures through Antigravity with no key ([docs/crew-signin.md](docs/crew-signin.md)); off by default. |
 
 `ugc doctor` shows which one each service is using. Keys go in `.env`, tokens stay in each
 tool's own store; nothing is written to the repo.

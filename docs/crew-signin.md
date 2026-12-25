@@ -27,13 +27,26 @@ run carries on without it and says so.
   public or shared runners, and that `~/.codex/auth.json` should be treated like a password. Run it
   only on your own PC. `OPENAI_API_KEY` and `CODEX_API_KEY` are removed from its environment.
 - **Gemini:** `agy -p` (headless mode) uses the sign-in cached by an interactive `agy` session and
-  exits with an error if there is none. With `GEMINI_API_KEY` and `modelProvider: gemini` in its
-  settings it bills the key instead. Antigravity's headless mode takes and returns text only, so it
-  writes picture prompts; the pictures themselves still come from a picture tool.
+  exits with an error if there is none. Google's Antigravity FAQ says running the unmodified CLI in
+  headless mode, "including calling it as a tool or subagent from another harness", is permitted;
+  using its sign-in (OAuth tokens) inside other software, using it as a "raw model proxy for an
+  external agent loop", or sharing one plan between people is not, and breaking that can suspend
+  your Antigravity access (with an appeal path; your wider Google account is not affected). The
+  FAQ also says Google AI Pro and Ultra are for personal @gmail.com accounts. So this project only
+  starts `agy` itself, one job at a time, and never reads its credentials. With `GEMINI_API_KEY`
+  and `modelProvider: gemini` in its settings it bills the key instead.
 
-Pictures through your ChatGPT or Gemini sign-in (`codex_image`, `antigravity_image`) are slots for
-now: neither command-line tool makes pictures in a scriptable way that was confirmed, so those shots
-fall back to the Gemini or OpenAI picture APIs (paid, key or Google sign-in) or to a free card.
+## Pictures on your sign-ins
+- **Gemini pictures (`antigravity_image`):** made by `agy` on your Google sign-in, no key. It is
+  the first choice for picture shots when `agy` is installed and the sign-in tools are switched on.
+  A test on the PC (agy 1.6.4) made a 756x1344 picture in about 1 minute 40 seconds and used about
+  1% of the five-hour limit. Each picture runs in its own empty folder, waits up to
+  `picture_timeout_sec` (300 s by default) and is upscaled to the video size (1080x1920, Lanczos).
+  If agy needed extra flags on the PC to save the file, put them in `agy_picture_args`.
+- **ChatGPT pictures (`codex_image`):** Codex runs from a script on your ChatGPT sign-in, but its
+  picture tool hasn't been tested, so this stays a slot and falls back.
+- When neither runs, picture shots fall back to the Gemini or OpenAI picture APIs (paid, key or
+  Google sign-in for the API) and then to a free card.
 
 ## Switching it on
 1. Install and sign in to each tool on the PC: `claude` (then `/login`), `codex` (sign in with
