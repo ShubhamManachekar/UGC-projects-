@@ -8,9 +8,20 @@ from pathlib import Path
 
 from ..direction.models import DirectedScript, Template
 from . import media
-from .captions import Word, estimate_words, transcribe_words, write_ass
+from .captions import (
+    CAPTION_ZONES,
+    Word,
+    estimate_words,
+    pick_caption_zone,
+    transcribe_words,
+    write_ass,
+)
+from .fonts import find_font, font_family
+from .layout import ACCENT, BG, LABEL, PANEL_H, SAFE_TOP
 from .openfilm_export import export_openfilm
-from .render import PANEL_H, Style, cut_silences, find_font, font_family, render_edit
+from .package import write_post_package
+from .render import Style, cut_silences, render_edit
+from .sfx import design
 from .timeline import BeatSpan, plan_beats
 
 __all__ = ["EditResult", "Style", "edit"]
@@ -52,17 +63,9 @@ def edit(
     if info.duration <= 0:
         raise ValueError(f"{footage} has no duration; is it a video?")
 
-    # A. Jump cuts.
-    keep = [(0.0, round(info.duration, 3))]
-    speaker = footage
+    speaker, keep = footage, [(0.0, round(info.duration, 3))]
     if cut_silence and info.has_audio:
-        silent = media.silences(footage)
-        cand = media.keep_ranges(info.duration, silent)
-        if cand and sum(b - a for a, b in cand) < info.duration - 0.3:
-            keep = cand
-            speaker = cut_silences(footage, work / "cut.mp4", keep, fps=style.fps)
-            removed = info.duration - sum(b - a for a, b in keep)
-            notes.append(f"Cut {removed:.1f}s of pauses in {len(keep) - 1} jump cuts.")
+        speaker, keep = _jump_cuts(footage, info.duration, work, style.fps, notes)
     duration = round(sum(b - a for a, b in keep), 3)
 
     # Words: transcript when possible, else estimated from the script.
@@ -81,8 +84,6 @@ def edit(
         words = [w for s in spans for w in s.words] or estimate_words(script.voiceover(), 0, duration)
         source = "estimated" if words else "none"
     if style.sound_design:
-        from .sfx import design
-
         cues = design(spans, script, work)
         if cues:
             notes.append("Sound design: " + ", ".join(f"{n} at {t:.1f}s" for t, n in cues))
@@ -90,16 +91,8 @@ def edit(
     ass = None
     y = PANEL_H - 80 if style.template == Template.SPLIT_LISTICLE else 1350
     if captions and words and style.template == Template.TALKING_HEAD:
-        from .captions import CAPTION_ZONES, pick_caption_zone
-
-        zone, scores = pick_caption_zone(speaker, prefer=("low", "center"))
-        if zone is None:
-            captions = False
-            notes.append(f"Captions skipped: every caption area is busy ({scores}).")
-        else:
-            y = sum(CAPTION_ZONES[zone]) // 2
-            if zone != "low":
-                notes.append(f"Captions moved to the {zone} band, the calmest part of the frame.")
+        y = _calm_caption_y(speaker, notes)
+        captions = y is not None
     if captions and words:
         ass = write_ass(words, work / "captions.ass", y=y,
                         font=font_family(find_font(style.font)))
@@ -115,8 +108,6 @@ def edit(
         export_openfilm(out_dir=film_dir, footage=footage, keep=keep, spans=spans, words=words,
                         script=script, template=style.template, music=style.music)
     if script.caption or script.hashtags:
-        from .package import write_post_package
-
         write_post_package(script, out)
     quality = _quality(script, spans, duration, style, video, caption_y=y if captions else None,
                        first_word=words[0].start if words else None)
@@ -125,6 +116,29 @@ def edit(
         shutil.rmtree(work, ignore_errors=True)
     return EditResult(video=video, openfilm_dir=film_dir, duration=duration, spans=spans,
                       captions_source=source, notes=notes, quality=quality)
+
+
+def _jump_cuts(footage: Path, duration: float, work: Path, fps: int,
+               notes: list[str]) -> tuple[Path, list[tuple[float, float]]]:
+    """Cut the pauses out; returns the footage to use and the ranges kept from the original."""
+    keep = media.keep_ranges(duration, media.silences(footage))
+    kept = sum(b - a for a, b in keep)
+    if not keep or kept >= duration - 0.3:            # nothing worth cutting
+        return footage, [(0.0, round(duration, 3))]
+    speaker = cut_silences(footage, work / "cut.mp4", keep, fps=fps)
+    notes.append(f"Cut {duration - kept:.1f}s of pauses in {len(keep) - 1} jump cuts.")
+    return speaker, keep
+
+
+def _calm_caption_y(speaker: Path, notes: list[str]) -> int | None:
+    """Caption height in the calmest band of the frame, or None when every band is busy."""
+    zone, scores = pick_caption_zone(speaker, prefer=("low", "center"))
+    if zone is None:
+        notes.append(f"Captions skipped: every caption area is busy ({scores}).")
+        return None
+    if zone != "low":
+        notes.append(f"Captions moved to the {zone} band, the calmest part of the frame.")
+    return sum(CAPTION_ZONES[zone]) // 2
 
 
 def _quality(script, spans, duration, style, video, *, caption_y=None, first_word=None):
@@ -140,7 +154,6 @@ def _quality(script, spans, duration, style, video, *, caption_y=None, first_wor
         check_voice_start,
         report,
     )
-    from .render import ACCENT, BG, LABEL, SAFE_TOP
 
     caption_y = caption_y or 1350
     parts = [check_script(script), check_voice_start(first_word),

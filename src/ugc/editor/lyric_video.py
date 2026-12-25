@@ -17,7 +17,7 @@ from pathlib import Path
 
 from . import media
 from .beats import detect_beats
-from .render import font_for_text
+from .fonts import font_for_text
 
 W, H, FPS = 1080, 1920, 30
 ALLOWED_LICENSES = {"own", "cc0", "public-domain", "cc-by", "cc-by-sa"}
@@ -120,33 +120,9 @@ def _close(cues: list[WordCue], end: float | None) -> list[WordCue]:
     return cues
 
 
-def render_lyric_video(audio: str | Path, lyrics: str, out_path: str | Path, *, license: str,
-                       credit: str = "", title: str = "", palette: str = "neon",
-                       bpm: float | None = None, start: float = 0.0,
-                       duration: float | None = None, font: str | None = None,
-                       keep_work: bool = False) -> LyricResult:
-    lic = check_license(license, credit)
-    audio = Path(audio)
-    out = Path(out_path)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    info = media.probe(audio)
-    total = info.duration - start
-    dur = round(min(total, duration) if duration else total, 3)
-    if dur <= 1:
-        raise ValueError(f"{audio} is too short.")
-    tempo, beats = detect_beats(audio, bpm=bpm, start=start, duration=dur)
-    cues = plan_words(parse_lyrics(lyrics), beats, end=dur)
-    if not cues:
-        raise ValueError("No lyrics to show.")
-    period = 60 / tempo
-    phase = beats[0] if beats else 0.0
-    colors = PALETTES.get(palette, PALETTES["neon"])
-
-    work = out.parent / f"_{out.stem}_work"
-    work.mkdir(exist_ok=True)
-    shutil.copy(font_for_text(lyrics + title, font), work / "font.ttf")
-
-    # Background: a big grid that slowly rotates and drifts (the camera), pulsing on each beat.
+def _background_filters(cues: list[WordCue], dur: float, colors: list[tuple[str, str]],
+                        period: float, phase: float) -> list[str]:
+    """A big grid that slowly rotates and drifts (the camera), pulsing on each beat."""
     bw, bh = 2000, 3000           # big enough that the rotation never shows a corner
     bg = [f"color=c=black:s={bw}x{bh}:r={FPS}:d={dur}",
           "drawgrid=w=120:h=120:t=4:color=white@0.30",
@@ -166,7 +142,12 @@ def render_lyric_video(audio: str | Path, lyrics: str, out_path: str | Path, *, 
     bg.append(f"drawbox=x=0:y=0:w=iw:h=ih:color=white@0.10:t=fill:"
               f"enable='lt(mod(t-{phase:.3f},{period:.4f}),0.06)'")
     bg.append("vignette=PI/6")
+    return bg
 
+
+def _text_filters(cues: list[WordCue], dur: float, colors: list[tuple[str, str]], period: float,
+                  work: Path, *, title: str, credit: str, show_credit: bool) -> list[str]:
+    """Title, one big word per beat with its line so far under it, and the music credit."""
     txt = []
     if title:
         (work / "title.txt").write_text(title.upper(), encoding="utf-8")
@@ -194,20 +175,49 @@ def render_lyric_video(audio: str | Path, lyrics: str, out_path: str | Path, *, 
         stop = nxt if k + 1 < len(cues) and cues[k + 1].line == c.line else min(dur, c.end + period)
         txt.append(f"drawtext=fontfile=font.ttf:textfile={pname}:expansion=none:fontcolor=white@0.85:"
                    f"fontsize=54:x=(w-text_w)/2:y=h*0.66:enable='between(t,{s:.3f},{stop:.3f})'")
-    if lic in NEEDS_CREDIT or credit:
+    if show_credit:
         (work / "credit.txt").write_text(f"Music: {credit}", encoding="utf-8")
         txt.append("drawtext=fontfile=font.ttf:textfile=credit.txt:expansion=none:fontcolor=white@0.8:"
                    "fontsize=30:x=(w-text_w)/2:y=h-430")
+    return txt
 
+
+def render_lyric_video(audio: str | Path, lyrics: str, out_path: str | Path, *, license: str,
+                       credit: str = "", title: str = "", palette: str = "neon",
+                       bpm: float | None = None, start: float = 0.0,
+                       duration: float | None = None, font: str | None = None,
+                       keep_work: bool = False) -> LyricResult:
+    lic = check_license(license, credit)
+    audio = Path(audio)
+    out = Path(out_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    info = media.probe(audio)
+    total = info.duration - start
+    dur = round(min(total, duration) if duration else total, 3)
+    if dur <= 1:
+        raise ValueError(f"{audio} is too short.")
+    tempo, beats = detect_beats(audio, bpm=bpm, start=start, duration=dur)
+    cues = plan_words(parse_lyrics(lyrics), beats, end=dur)
+    if not cues:
+        raise ValueError("No lyrics to show.")
+    period = 60 / tempo
+    phase = beats[0] if beats else 0.0
+    colors = PALETTES.get(palette, PALETTES["neon"])
+
+    work = out.parent / f"_{out.stem}_work"
+    work.mkdir(exist_ok=True)
+    shutil.copy(font_for_text(lyrics + title, font), work / "font.ttf")
+
+    bg = _background_filters(cues, dur, colors, period, phase)
+    txt = _text_filters(cues, dur, colors, period, work, title=title, credit=credit,
+                        show_credit=lic in NEEDS_CREDIT or bool(credit))
     graph = ",".join(bg) + "," + ",".join(txt) + "[v]"
     args = ["-y", "-ss", f"{start}", "-t", f"{dur}", "-i", str(audio.resolve()),
             "-filter_complex", f"{graph};[0:a]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[a]",
             "-map", "[v]", "-map", "[a]", "-t", f"{dur}", "-r", str(FPS), "-c:v", "libx264",
             "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
             "-movflags", "+faststart", str(out.resolve())]
-    from .render import _run_in
-
-    _run_in(work, args)
+    media.run_ffmpeg(args, cwd=work, tail_lines=15)
     media.match_loudness(out, -14.0)
     if not keep_work:
         shutil.rmtree(work, ignore_errors=True)

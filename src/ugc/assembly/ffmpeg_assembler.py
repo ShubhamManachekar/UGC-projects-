@@ -6,21 +6,11 @@ Requires the `ffmpeg` binary on PATH. Captions use faster-whisper if installed (
 from __future__ import annotations
 
 import shutil
-import subprocess
 from pathlib import Path
 
+from ..editor.media import run_ffmpeg
+
 W, H = 1080, 1920
-
-
-def _ffmpeg() -> str:
-    exe = shutil.which("ffmpeg")
-    if not exe:
-        raise RuntimeError("ffmpeg not found on PATH. Install ffmpeg to assemble videos.")
-    return exe
-
-
-def _run(args: list[str], cwd: Path | None = None) -> None:
-    subprocess.run([_ffmpeg(), "-y", *args], check=True, capture_output=True, cwd=cwd)
 
 
 def assemble(
@@ -40,7 +30,7 @@ def assemble(
     normalized: list[Path] = []
     for i, clip in enumerate(clips):
         n = work / f"_norm_{i}.mp4"
-        _run(
+        run_ffmpeg(
             [
                 "-i", str(clip),
                 "-vf", (f"scale={W}:{H}:force_original_aspect_ratio=increase,"
@@ -53,12 +43,12 @@ def assemble(
     concat_list = work / "_concat.txt"
     concat_list.write_text("".join(f"file '{p.name}'\n" for p in normalized))
     silent = work / "_silent.mp4"
-    _run(["-f", "concat", "-safe", "0", "-i", str(concat_list), "-c", "copy", str(silent)])
+    run_ffmpeg(["-f", "concat", "-safe", "0", "-i", str(concat_list), "-c", "copy", str(silent)])
 
     # 2) Mux voiceover audio (trim/pad to video length).
     with_audio = work / "_with_audio.mp4"
     if voiceover and voiceover.exists():
-        _run(
+        run_ffmpeg(
             [
                 "-i", str(silent), "-i", str(voiceover),
                 "-c:v", "copy", "-c:a", "aac", "-shortest", str(with_audio),
@@ -75,7 +65,7 @@ def assemble(
             burned = work / "_captioned.mp4"
             style = "FontSize=14,Outline=1,Alignment=2,MarginV=80"
             # Bare names + cwd: a Windows drive colon in a path breaks ffmpeg's filter parser.
-            _run(
+            run_ffmpeg(
                 [
                     "-i", with_audio.name,
                     "-vf", f"subtitles={srt.name}:force_style='{style}'",

@@ -45,14 +45,16 @@ visuals/ (+ motion/) ─▶ editor/ ─▶ out/<name>/final.mp4 + openfilm/ + ca
 | `studio/` | The crew: Claude client (`llm.py`), role prompts (`roles.py`), frame and audio inspectors (`inspect.py`), the director loop (`crew.py`). |
 | `visuals/` | Pictures and clips for an edit: free local cards, or Gemini and OpenAI when configured. |
 | `motion/` | Scenes drawn in code: `three.py` + `js/three_scene.mjs` (Three.js 3D, no browser), `manim_scenes.py` (numbers, charts, step diagrams). A beat with `visual: motion` gets one in b-roll. |
+| `editor/` | Local editing: `media.py` (ffmpeg and ffprobe helpers), `layout.py` (frame size, panel geometry, colours), `fonts.py` (finding a font), `timeline.py`, `captions.py`, `overlays.py` (panel, titles and progress bar drawn over the video), `render.py` (jump cuts and the final ffmpeg command), `sfx.py`, `beats.py`, `lyric_video.py`, `openfilm_export.py`, `package.py` (post files). `edit()` in `__init__.py` ties them together. |
 | `director/` | The shot plan (`plan.py`, JSON, docs/shot-plan.md), the tool list with availability and fallbacks (`tools.py`), camera moves as ffmpeg filters (`camera.py`), the rule-based director (`planner.py`), beat snapping (`beatsync.py`), the renderer with layers, technique cards and transitions (`render.py`), the crew on sign-ins (`crew.py`) and the lead's pass (`lead.py`). |
-| `editor/` | Local editing: `media.py` (ffmpeg and ffprobe helpers), `timeline.py`, `captions.py`, `render.py`, `sfx.py`, `beats.py`, `lyric_video.py`, `openfilm_export.py`, `package.py` (post files). `edit()` in `__init__.py` ties them together. |
 | `quality/` | `rules.py` holds the rule list and the text given to agents and docs; `checks.py` measures the measured rules. `docs/quality-rules.md` is generated from it. |
 
 ## Conventions
 
 - Anything paid is off until configured in `config/providers.yaml` and signed in.
 - ffmpeg runs through `editor/media.run_ffmpeg` so failures show the end of ffmpeg's own error.
+- A path inside an ffmpeg filter breaks on Windows (the drive colon): copy the file into the work
+  folder, use its bare name and pass `cwd=`.
 - JSON from a model reply goes through `utils.parse_json`.
 - Provider modules register on import; importing `ugc.assets` or `ugc.publish` is enough.
 - Tests run offline: `pytest -q`. Tests that need ffmpeg skip without it.
