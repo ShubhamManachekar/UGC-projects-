@@ -209,6 +209,12 @@ def parse_bbox(stderr: str) -> tuple[int, int, int, int] | None:
     return (x, y, w, h) if w > 0 and h > 0 else None
 
 
+def key_color(layer: Layer) -> str:
+    """The colour to make transparent on a motion overlay: its own scene's background."""
+    bg = layer.motion.palette.bg if layer.motion else "#11131a"
+    return "0x" + bg.lstrip("#")
+
+
 def needs_plate(shot: PlannedShot) -> bool:
     """Words or numbers keyed over a picture, footage or clip get a dark plate behind them, so
     they read against any picture (contrast, rule Q9)."""
@@ -256,7 +262,7 @@ def render_shot(shot: PlannedShot, plan: ShotPlan, work: Path, *, head: float = 
         bx, by, bw = layer.box
         ow = int(plan.width * bw) // 2 * 2
         keyed = layer.key_background and layer.tool in ("three", "manim")
-        key = ",colorkey=0x11131a:0.12:0.08" if keyed else ""
+        key = f",colorkey={key_color(layer)}:0.12:0.08" if keyed else ""
         filters.append(f"[{j}:v]fps={plan.fps}{hold[j]},scale={ow}:-2{key},format=yuva420p[o{j}]")
         x = overlay_x(shot.camera, length, plan.width * bx, plan.width, layer.depth + 1.0)
         y = int(plan.height * by)
@@ -303,12 +309,32 @@ def join(plan: ShotPlan, clips: list[Path], out: Path, work: Path) -> Path:
         acc = label
     vmap = f"[{acc}]"
     amap: list[str] = []
+    n_in = len(clips)
+    voices: list[str] = []
+    # The speaker's own voice, cut at the same times as the picture and placed on the timeline.
+    for shot in plan.shots:
+        src = shot.base.source
+        if shot.base.tool != "speaker" or not src or not media.probe(src).has_audio:
+            continue
+        ms = round(shot.start * 1000)
+        args += ["-ss", f"{shot.start:.3f}", "-t", f"{shot.length:.3f}",
+                 "-i", str(Path(src).resolve())]
+        parts.append(f"[{n_in}:a]aresample=48000,asetpts=PTS-STARTPTS,adelay={ms}|{ms}[vo{n_in}]")
+        voices.append(f"[vo{n_in}]")
+        n_in += 1
+    fade = max(0.0, plan.duration - 0.6)
+    music = None
     if plan.music and Path(plan.music).is_file():
         args += ["-i", str(Path(plan.music).resolve())]
-        n = len(clips)
-        fade = max(0.0, plan.duration - 0.6)
-        parts.append(f"[{n}:a]atrim=0:{plan.duration:.3f},afade=t=out:st={fade:.3f}:d=0.6,"
-                     f"asetpts=PTS-STARTPTS[a]")
+        vol = 0.25 if voices else 1.0              # music sits under the voice
+        parts.append(f"[{n_in}:a]aresample=48000,atrim=0:{plan.duration:.3f},volume={vol},"
+                     f"asetpts=PTS-STARTPTS[mus]")
+        music = "[mus]"
+    tracks = voices + ([music] if music else [])
+    if tracks:
+        head = (f"{''.join(tracks)}amix=inputs={len(tracks)}:normalize=0:duration=longest,"
+                if len(tracks) > 1 else tracks[0])
+        parts.append(f"{head}atrim=0:{plan.duration:.3f},afade=t=out:st={fade:.3f}:d=0.6[a]")
         amap = ["-map", "[a]", "-c:a", "aac", "-b:a", "160k"]
     media.run_ffmpeg([*args, "-filter_complex", ";".join(parts), "-map", vmap, *amap,
                       "-t", f"{plan.duration:.3f}", "-c:v", "libx264", "-preset", "veryfast",

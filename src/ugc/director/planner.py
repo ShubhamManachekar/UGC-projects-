@@ -115,9 +115,12 @@ def motion_for(tool: str, beat: Beat, width: int, height: int, length: float) ->
         spec = beat.motion.model_copy()
     elif tool == "manim":
         n = first_number(beat.on_screen)
+        # The counter shows the number; the line under it keeps the whole claim with its unit
+        # ("40% faster"), so the animation never changes what the statistic says.
         spec = MotionScene(renderer="manim", kind="counter" if n is not None else "steps",
                            title=beat.label or "", values=[n] if n is not None else [],
-                           labels=[] if n is not None else [beat.on_screen or beat.vo[:30]])
+                           labels=[beat.on_screen] if n is not None else
+                           [beat.on_screen or beat.vo[:30]])
     else:
         kind = {BeatKind.PAYOFF: "bars", BeatKind.HOOK: "stage"}.get(beat.kind, "debris")
         spec = MotionScene(renderer="three", kind=kind, title=beat.on_screen,
@@ -216,11 +219,12 @@ def plan_shots(script: DirectedScript, *, footage: dict[str, str] | None = None,
                      source=source if TOOLS[tool].needs_source else "", motion=spec)
         layers = [base]
         if tool == "picture":
-            layers += [Layer(tool="picture", role="foreground", source=f, depth=float(d))
+            layers += [Layer(tool="picture", role="foreground", source=f, depth=min(float(d), 4.0))
                        for d, f in enumerate(files[1:], start=1)]
         n = first_number(beat.on_screen)
         if (n is not None and tool not in ("manim", "three") and status.get("manim") is None):
             layers.append(Layer(tool="manim", role="overlay", box=(0.10, 0.02, 0.80),
+                                # over a picture the headline above keeps the claim's words
                                 motion=MotionScene(renderer="manim", kind="counter", values=[n],
                                                    title=beat.label, width=width, height=height,
                                                    duration_sec=round(length + 0.6, 2))))

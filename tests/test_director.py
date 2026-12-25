@@ -492,3 +492,51 @@ def test_first_number_keeps_the_sign(text, value):
     from ugc.director.planner import first_number
 
     assert first_number(text) == value
+
+
+def test_counter_keeps_the_claim_and_folders_cap_depth(tmp_path):
+    from ugc.direction.models import Beat, BeatKind
+    from ugc.director.planner import motion_for
+
+    spec = motion_for("manim", Beat(kind=BeatKind.ITEM, vo="x", on_screen="40% faster"),
+                      1080, 1920, 3.0)
+    assert spec.kind == "counter" and spec.values == [40.0] and spec.labels == ["40% faster"]
+    folder = tmp_path / "layers"
+    folder.mkdir()
+    for i in range(7):
+        (folder / f"{i}_l.png").write_bytes(b"x")
+    s = demo()
+    s.beats[1].broll = str(folder)
+    plan = plan_shots(s, status=READY)
+    fg = [layer.depth for layer in plan.shots[1].layers if layer.role == "foreground"]
+    assert len(fg) == 6 and max(fg) == 4.0
+
+
+@pytest.mark.skipif(not FFMPEG, reason="ffmpeg not installed")
+def test_speaker_voice_survives_the_join(tmp_path):
+    """Speaker shots keep their own sound, with music mixed under it."""
+    from ugc.director import render_plan
+    from ugc.director.plan import Layer, PlannedShot
+
+    talk = tmp_path / "talk.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=180x320:r=10:d=4",
+                    "-f", "lavfi", "-i", "sine=f=440:d=4", "-shortest", "-pix_fmt", "yuv420p",
+                    str(talk)], check=True)
+    shots = [PlannedShot(index=0, start=0, end=2, layers=[Layer(tool="speaker", source=str(talk))],
+                         camera=Camera(move="handheld")),
+             PlannedShot(index=1, start=2, end=4, layers=[Layer(tool="card", text="Two")])]
+    plan = ShotPlan(width=180, height=320, fps=10, shots=shots)
+    out = render_plan(plan, tmp_path / "v.mp4", status=NO_MOTION, cards=False)
+    vol = subprocess.run(["ffmpeg", "-v", "info", "-t", "1.5", "-i", str(out), "-af", "volumedetect",
+                          "-f", "null", "-"], capture_output=True, text=True, check=True).stderr
+    assert "mean_volume" in vol and "-inf" not in vol.split("mean_volume")[1][:20]
+
+
+def test_overlay_is_keyed_on_its_own_background():
+    from ugc.director.plan import Layer
+    from ugc.director.render import key_color
+    from ugc.motion.models import MotionPalette, MotionScene
+
+    green = MotionScene(renderer="manim", kind="counter", palette=MotionPalette(bg="#00ff00"))
+    assert key_color(Layer(tool="manim", role="overlay", motion=green)) == "0x00ff00"
+    assert key_color(Layer(tool="manim", role="overlay")) == "0x11131a"
