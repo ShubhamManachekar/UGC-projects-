@@ -39,6 +39,11 @@ class Beat(BaseModel):
     shot: str = ""                             # camera direction: framing, move, energy
     broll: str = ""                            # what the top panel / cutaway shows; may be a file path
     sfx: str = ""                              # e.g. "whoosh", "pop" (file supplied by the user)
+    # Visual = proof (idea from aslanzubairaev/reels-factory, MIT): what fills the panel and
+    # what it proves. Cheapest, most reliable first: face < screen < slide < photo < clip.
+    visual: str = ""                           # face | screen | slide | photo | clip ("" = old behaviour)
+    claim: str = ""                            # the statement this visual has to prove
+    visual_proof: str = ""                     # what the viewer sees that proves it
     duration_sec: float | None = None          # explicit length; otherwise estimated from vo
 
     def est_duration(self, wpm: int = DEFAULT_WPM) -> float:

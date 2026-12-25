@@ -20,6 +20,7 @@ or copied, and no tool they mention is installed without a separate check (paid 
 | 13 | in.motion_harsh | Plain Claude versus Claude with one skill: a slide deck against a finished reel |
 | 14 | mihail_artificial | "Reels Factory": 12 Claude agents cutting an edit on a code timeline |
 | 15 | dramakadosa | A one-shot voxel lyric video in Hindi that loops |
+| 16 | uzaircreatives52 | A 3D motion graphic built entirely in code by Claude Opus 5.6 |
 
 ## 1. Split-screen listicle (theamirafridi)
 **What it shows:** a top panel with the item name and a "02/09" counter, the speaker below,
@@ -167,6 +168,39 @@ script feel native to its audience.
 Bengali, Gurmukhi, Tamil, Telugu, Arabic/Urdu), and two quality rules were added: Q19 (loops
 cleanly) and Q20 (the audience's own language and script). Commercial songs stay refused.
 
+## 16. 3D motion graphic built in code (uzaircreatives52)
+**What it shows:** a short history-of-computing piece (a 1977 punch card, a green terminal, pop-up
+windows piling up) where every visual is code; voice and music came from ElevenLabs. The premium
+feel is in the small details: paper bits flying off the punch card, SYNTAX ERROR letters tumbling
+onto the keys, each era labelled with its year. A commenter points out the piece is 16:9 boxed into
+a vertical frame and still needed After Effects polish.
+**In the repo:** two rules: Q27 (fills the vertical frame; code measures letterbox bars) and Q28
+(small details move too, judged by the inspectors). The OpenFilm panel page is where such
+code-drawn scenes go.
+
+## Two repositories studied (both MIT)
+**aslanzubairaev/reels-factory:** a desktop studio plus Claude Code agents that take an idea to a
+recorded reel: trend → script as JSON parts (90 s cap) validated by a script → backgrounds (HTML
+slides, screen capture, Gemini photos) → you record with a teleprompter → segments joined →
+subtitles placed in the calmest part of the frame → cover, caption, first comment, hashtags.
+Taken (own code, credited in the files): a script gate (`ugc validate-script`: length cap, beat
+lengths add up, unknown visuals), "visual = proof" (`claim` and `visual_proof` on each beat), the
+cheapest-reliable-visual order face > screen > slide > photo > clip with AI visuals rationed, caption
+placement by measuring how busy each band of the frame is (skips captions when all are busy), and the
+post package (`caption.txt`, `hashtags.txt`, `first_comment.txt`). Left out: the Electron studio and
+recorder, Gemini covers (paid), its Russian-language agent prompts.
+
+**Ootto-AI/claude-content-skills:** about 50 prompt-only Claude skills (reel analyzer, hook writer,
+reel builder, humanizer, content factory and more), rendering with Remotion plus optional Runway
+Seedance clips. Taken (own code and wording): the 8-point hook checklist as measured rules (Q21 frame 0
+already moving, Q22 first word within 0.5 s) and judged ones (Q26 no made-up numbers), and an AI-tell
+check for scripts and captions (Q25, `ugc.direction.humanize`). Left out: Remotion (its licence needs
+a paid company licence for larger teams; ffmpeg and OpenFilm cover the same ground here), Runway
+Seedance (paid, ~$6-12 a reel, and its API wasn't verified here), the reel downloader and the
+auto-DM comment responder (other people's videos, and messages sent without review).
+No skill from either repo was installed into any agent setup, so no SkillSpector scan was needed;
+if you want one installed, it gets scanned first.
+
 ## Summary of what changed in the project
 - Formats: split listicle and talking head (reel 1).
 - Reference breakdown and style matching (reels 2, 6).
@@ -175,4 +209,5 @@ cleanly) and Q20 (the audience's own language and script). Commercial songs stay
 - Story loop rules and a loops score (reel 8).
 - Paid picture and clip providers with a free fallback (reel 9).
 - Lyric music videos on the beat, own or free music only, Indian scripts supported (reels 12, 15).
-- Written quality rules checked by every agent and by code (reels 13, 14, 15).
+- Written quality rules checked by every agent and by code (reels 13, 14, 15, 16).
+- Script gate, visual = proof, hook checklist, AI-tell lint, caption zones, post files (two repos).

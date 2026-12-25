@@ -29,7 +29,7 @@ def test_doc_is_generated_from_rules():
 
 def test_every_role_gets_the_rules():
     for prompt in (roles.WRITER, roles.BLIND_REVIEWER, roles.DIRECTOR_DECIDE, roles.DIRECTOR_VERDICT):
-        assert "Q1." in prompt and "Q20." in prompt
+        assert "Q1." in prompt and "Q28." in prompt
     for prompt in (roles.VISUALS_INSPECTOR, roles.FRAME_INSPECTOR):
         assert "Q14." in prompt and "Q1." not in prompt          # judged rules only
     assert roles.BLIND_REVIEWER.format(lens="x")                  # still formats cleanly
@@ -38,7 +38,7 @@ def test_every_role_gets_the_rules():
 
 def test_script_rules_pass_on_example_and_catch_problems():
     s = load_outline(EXAMPLE)
-    assert all(r.status == "pass" for r in check_script(s))
+    assert all(r.status != "fail" for r in check_script(s))
     s.beats[0].vo = "So today I wanted to talk to you all about a few of my very favourite tools"
     s.beats[1].on_screen = "This headline is far too long to read"
     s.beats.append(s.beats[-1].model_copy())

@@ -125,8 +125,16 @@ pulses with the music, and each lyric line gets its own colour. Lyrics are plain
 (`[mm:ss.xx] words`). Hindi and other Indian scripts get a font that can draw them. Only music you own,
 CC0, public domain or CC BY / BY-SA (with a credit) is accepted; anything else is refused.
 
+## Script gate and post files
+`ugc validate-script script.json --brief "..."` checks a directed script before anything is made:
+90-second cap, beat lengths, every visual (`screen`, `slide`, `photo`, `clip`) names the `claim` it
+proves and the `visual_proof` the viewer sees, AI pictures and clips stay rare, on-screen numbers
+must appear in the brief, and lines that sound machine-written are flagged. `ugc edit` writes
+`caption.txt`, `hashtags.txt` and `first_comment.txt` next to the video, and in the talking-head
+layout puts captions in the calmest band of the frame (or leaves them off if every band is busy).
+
 ## Quality rules
-`docs/quality-rules.md` (also `ugc quality-rules`) lists 20 house rules. The writer, director, blind
+`docs/quality-rules.md` (also `ugc quality-rules`) lists 28 house rules. The writer, director, blind
 reviewers and inspectors get them in their prompts; code measures the measurable ones (hook length,
 scene pace, cuts on the beat, sound on cuts, palette and contrast, safe zones, caption size, picture,
 loudness, music licence) on every `ugc edit`, `ugc crew` and `ugc lyric-video` run and prints the score.

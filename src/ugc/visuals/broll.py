@@ -33,13 +33,21 @@ def fill_broll(script: DirectedScript, out_dir: str | Path, *, policy: dict | No
     new = script.model_copy(deep=True)
     res = BrollResult(script=new)
     for i, beat in enumerate(new.beats):
-        if not wants_broll(beat.kind):
+        if beat.visual in ("face", "screen"):          # the speaker, or a screen recording you supply
+            continue
+        if not beat.visual and not wants_broll(beat.kind):
             continue
         if beat.broll and Path(beat.broll).is_file() and not overwrite:
             res.skipped.append(f"beat {i + 1}: already has {Path(beat.broll).name}")
             continue
-        subject = beat.broll or beat.on_screen or beat.vo
+        subject = beat.visual_proof or beat.broll or beat.on_screen or beat.vo
         prompt = f"Vertical video b-roll for: {subject}"
+        if beat.visual == "slide":                     # facts and numbers: a free designed card
+            path, used = generate_image(prompt, out / f"broll_{i + 1:02d}.png", provider="local",
+                                        title=beat.visual_proof or beat.on_screen or subject, cfg=cfg)
+            beat.broll = str(Path(path).resolve())
+            res.made.append((i + 1, str(path), used))
+            continue
         if policy is not None:
             check_generation_prompt(prompt, policy)
         try:
@@ -49,7 +57,7 @@ def fill_broll(script: DirectedScript, out_dir: str | Path, *, policy: dict | No
             res.skipped.append(f"beat {i + 1}: {used_provider} failed ({str(exc)[:120]}), used a card")
             path, used = generate_image(prompt, out / f"broll_{i + 1:02d}.png", provider="local",
                                         title=subject, cfg=cfg)
-        if clips and used != "local":
+        if (clips or beat.visual == "clip") and used != "local":
             from .clips import omni_clip
 
             clip = omni_clip(f"Slow, smooth camera move. {subject}", out / f"broll_{i + 1:02d}.mp4",

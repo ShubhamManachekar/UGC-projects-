@@ -317,6 +317,22 @@ def lyric_video(
     console.print(f"[green]Video[/green] {res.video}")
 
 
+@app.command("validate-script")
+def validate_script_cmd(path: str, max_sec: int = 90, brief: str = "") -> None:
+    """Gate a directed script before generating anything: length, visual = proof, AI-visual
+    budget, unsourced numbers and machine-sounding lines. Free, local."""
+    from .direction.validate import validate_script
+    from .direction.writer import load_outline
+
+    problems = validate_script(load_outline(path), max_total_sec=max_sec, brief=brief)
+    for p in problems:
+        where = f"beat {p.beat + 1}: " if p.beat is not None else ""
+        console.print(f"[{p.level}] {where}{p.message}", markup=False)
+    errors = sum(p.level == "error" for p in problems)
+    console.print("[green]Valid[/green]" if not errors else f"[red]{errors} error(s)[/red]")
+    raise typer.Exit(1 if errors else 0)
+
+
 @app.command("quality-rules")
 def quality_rules() -> None:
     """The house quality rules the director, reviewers and inspectors check against."""

@@ -88,8 +88,19 @@ def edit(
             notes.append("Sound design: " + ", ".join(f"{n} at {t:.1f}s" for t, n in cues))
 
     ass = None
+    y = PANEL_H - 80 if style.template == Template.SPLIT_LISTICLE else 1350
+    if captions and words and style.template == Template.TALKING_HEAD:
+        from .captions import CAPTION_ZONES, pick_caption_zone
+
+        zone, scores = pick_caption_zone(speaker, prefer=("low", "center"))
+        if zone is None:
+            captions = False
+            notes.append(f"Captions skipped: every caption area is busy ({scores}).")
+        else:
+            y = sum(CAPTION_ZONES[zone]) // 2
+            if zone != "low":
+                notes.append(f"Captions moved to the {zone} band, the calmest part of the frame.")
     if captions and words:
-        y = PANEL_H - 80 if style.template == Template.SPLIT_LISTICLE else 1350
         ass = write_ass(words, work / "captions.ass", y=y,
                         font=font_family(find_font(style.font)))
 
@@ -103,7 +114,12 @@ def edit(
         film_dir = out / "openfilm"
         export_openfilm(out_dir=film_dir, footage=footage, keep=keep, spans=spans, words=words,
                         script=script, template=style.template, music=style.music)
-    quality = _quality(script, spans, duration, style, video)
+    if script.caption or script.hashtags:
+        from .package import write_post_package
+
+        write_post_package(script, out)
+    quality = _quality(script, spans, duration, style, video, caption_y=y if captions else None,
+                       first_word=words[0].start if words else None)
     notes.append(quality.summary())
     if not keep_work:
         shutil.rmtree(work, ignore_errors=True)
@@ -111,14 +127,22 @@ def edit(
                       captions_source=source, notes=notes, quality=quality)
 
 
-def _quality(script, spans, duration, style, video):
+def _quality(script, spans, duration, style, video, *, caption_y=None, first_word=None):
     """Measured house rules (docs/quality-rules.md) for this edit."""
-    from ..quality import Palette, check_render, check_script, check_style, check_timeline, report
+    from ..quality import (
+        Palette,
+        check_opening,
+        check_render,
+        check_script,
+        check_style,
+        check_timeline,
+        check_voice_start,
+        report,
+    )
     from .render import ACCENT, BG, LABEL, SAFE_TOP
 
-    split = style.template == Template.SPLIT_LISTICLE
-    caption_y = PANEL_H - 80 if split else 1350
-    parts = [check_script(script),
+    caption_y = caption_y or 1350
+    parts = [check_script(script), check_voice_start(first_word),
              check_timeline([s.start for s in spans], duration,
                             sfx_at=[s.start for s in spans if s.sfx] if style.sound_design else None,
                             caption_words=3, fps=style.fps),
@@ -128,4 +152,5 @@ def _quality(script, spans, duration, style, video):
         from ..studio.inspect import check_audio, check_frames
 
         parts.append(check_render(check_frames(video), check_audio(video, target_lufs=style.target_lufs)))
+        parts.append(check_opening(video))
     return report(*parts)

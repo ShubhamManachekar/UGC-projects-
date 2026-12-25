@@ -72,6 +72,22 @@ RULES: list[Rule] = [
     Rule("Q20", "Words in the audience's own language and script", "judged", "script",
          "Lyrics and on-screen text use the song's or viewer's own language and script "
          "(for example Devanagari for Hindi), spelled correctly."),
+    Rule("Q21", "Frame 0 is already moving", "measured", "render",
+         "The first frame is not black or empty and the picture has changed by 0.5 seconds."),
+    Rule("Q22", "First word within half a second", "measured", "timeline",
+         "The first spoken word starts within 0.5 seconds; no silent lead-in."),
+    Rule("Q23", "Every visual proves a claim", "measured", "script",
+         "Each beat with a screen, slide, photo or clip names the claim it proves and what the viewer sees."),
+    Rule("Q24", "AI visuals are rare", "measured", "script",
+         "At most one AI picture or clip per five beats; face, screen and slide come first."),
+    Rule("Q25", "Sounds like a person", "measured", "script",
+         "Spoken lines and the caption have no stock AI phrases, staged openers, not-X-but-Y lines or dash chains."),
+    Rule("Q26", "No made-up numbers", "judged", "script",
+         "Every number on screen comes from the brief or a named source; otherwise it is cut."),
+    Rule("Q27", "Fills the vertical frame", "measured", "render",
+         "Picture fills 1080x1920 with no letterbox bars; a 16:9 piece is re-composed, not boxed."),
+    Rule("Q28", "Small details move too", "judged", "render",
+         "Secondary motion sells it: debris, falling letters, pieces settling after the main move."),
 ]
 BY_ID = {r.id: r for r in RULES}
 
@@ -121,7 +137,9 @@ def rules_markdown() -> str:
             "reel (open question), the lyric video (cuts on the beat, moving camera), the Reels "
             "Factory edit (one palette, a sound on every cut, 2-second scenes, eased motion, "
             "type pairing), the voxel lyric reel (one continuous shot, a seamless loop, lyrics in "
-            "Devanagari) and Instagram's own interface (safe zones). See "
+            "Devanagari), Ootto's hook checklist (frame 0 moving, first word fast, no made-up numbers, "
+            "sounds human), the code-built 3D reel (secondary motion, native vertical), "
+            "reels-factory's script gate (visual = proof, AI visuals rare) and Instagram's own interface (safe zones). See "
             "docs/reel-insights.md."), ""]
     return "\n".join(out)
 
@@ -168,6 +186,53 @@ def check_script(script) -> list[RuleResult]:
     ctas = [i for i, b in enumerate(script.beats) if b.kind == BeatKind.CTA]
     out.append(_r("Q3", len(ctas) == 1 and ctas[0] == len(script.beats) - 1,
                   f"{len(ctas)} CTA beat(s)" + ("" if not ctas else f", last at beat {ctas[-1] + 1}")))
+    shown = [i for i, b in enumerate(script.beats) if b.visual and b.visual != "face"]
+    if any(b.visual for b in script.beats):
+        missing = [i + 1 for i in shown if not (script.beats[i].claim and script.beats[i].visual_proof)]
+        out.append(_r("Q23", not missing, f"beats without a claim: {missing}" if missing else ""))
+        ai = sum(b.visual in ("photo", "clip") for b in script.beats)
+        out.append(_r("Q24", ai <= max(1, len(script.beats) // 5), f"{ai} AI visuals in {len(script.beats)} beats"))
+    else:
+        out += [_r("Q23", None, "no visual plan"), _r("Q24", None, "no visual plan")]
+    from .direction.humanize import find_tells
+
+    tells = [t for b in script.beats for t in find_tells(b.vo)] + find_tells(script.caption)
+    out.append(_r("Q25", not tells, "; ".join(f"{t.kind}: {t.text}" for t in tells[:4])))
+    return out
+
+
+def check_voice_start(first_word: float | None) -> list[RuleResult]:
+    if first_word is None:
+        return [_r("Q22", None, "no words")]
+    return [_r("Q22", first_word <= 0.5, f"first word at {first_word:.2f}s")]
+
+
+def check_opening(video) -> list[RuleResult]:
+    """Frame 0 not black, and the picture changes within half a second."""
+    import re
+
+    from .editor import media
+
+    def stat(args):
+        proc = media.run_ffmpeg([*args, "-f", "null", "-"])
+        m = re.findall(r"YAVG=([0-9.]+)", proc.stderr)
+        return float(m[-1]) if m else 0.0
+
+    y0 = stat(["-i", str(video), "-frames:v", "1", "-vf",
+               "signalstats,metadata=print:key=lavfi.signalstats.YAVG"])
+    diff = stat(["-i", str(video), "-ss", "0.5", "-i", str(video), "-filter_complex",
+                 ("[0:v]trim=end_frame=1,setpts=PTS-STARTPTS[a];[1:v]trim=end_frame=1,setpts=PTS-STARTPTS[b];"
+                 "[a][b]blend=all_mode=difference,signalstats,metadata=print:key=lavfi.signalstats.YAVG"),
+                 "-frames:v", "1"])
+    ok = y0 > 16 and diff > 1.0
+    out = [_r("Q21", ok, f"frame 0 brightness {y0:.0f}, change by 0.5s {diff:.1f}")]
+    # Letterbox: cropdetect finds the picture area; bars show up as a much shorter height.
+    proc = media.run_ffmpeg(["-i", str(video), "-t", "3", "-vf", "cropdetect=limit=24:round=2:reset=0",
+                             "-f", "null", "-"])
+    crops = re.findall(r"crop=(\d+):(\d+):\d+:\d+", proc.stderr)
+    if crops:
+        w, h = (int(v) for v in crops[-1])
+        out.append(_r("Q27", h >= 1920 * 0.9 and w >= 1080 * 0.9, f"picture area {w}x{h}"))
     return out
 
 

@@ -154,3 +154,48 @@ def write_vtt(words: list[Word], path: str | Path, *, max_words: int = 3, line: 
     p = Path(path)
     p.write_text("\n".join(out), encoding="utf-8")
     return p
+
+
+# ── where captions go (idea from aslanzubairaev/reels-factory, MIT; own code) ─────
+
+CAPTION_ZONES = {"low": (1250, 1450), "center": (860, 1060), "top": (330, 530)}
+BUSY_LIMIT = 14.0          # mean edge brightness (0-255) above which a zone is too busy
+
+
+def zone_busyness(video, zones: dict[str, tuple[int, int]] | None = None,
+                  samples: int = 6) -> dict[str, float]:
+    """Edge density per candidate band of a 1080x1920 frame, averaged over a few frames.
+    Higher = more detail (text, graphics, faces) that captions would cover."""
+    import re
+
+    from . import media
+
+    zones = zones or CAPTION_ZONES
+    dur = max(0.1, media.probe(video).duration)
+    step = dur / (samples + 1)
+    scores: dict[str, float] = {}
+    for name, (y0, y1) in zones.items():
+        vals = []
+        for k in range(1, samples + 1):
+            proc = media.run_ffmpeg([
+                "-ss", f"{k * step:.2f}", "-i", str(video), "-frames:v", "1", "-vf",
+                ("scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,"
+                f"crop=1080:{y1 - y0}:0:{y0},edgedetect=low=0.1:high=0.3,signalstats,"
+                "metadata=print:key=lavfi.signalstats.YAVG"), "-f", "null", "-"])
+            m = re.search(r"YAVG=([0-9.]+)", proc.stderr)
+            if m:
+                vals.append(float(m.group(1)))
+        scores[name] = round(sum(vals) / len(vals), 2) if vals else 0.0
+    return scores
+
+
+def pick_caption_zone(video, *, prefer: tuple[str, ...] = ("low", "center", "top"),
+                      zones: dict[str, tuple[int, int]] | None = None) -> tuple[str | None, dict]:
+    """The calmest band for captions, or None when every band is busy (then skip captions
+    rather than cover the picture). Ties go to the order in `prefer`."""
+    scores = zone_busyness(video, zones)
+    calm = [z for z in prefer if z in scores and scores[z] <= BUSY_LIMIT]
+    if not calm:
+        return None, scores
+    best = min(calm, key=lambda z: (scores[z], prefer.index(z)))
+    return best, scores

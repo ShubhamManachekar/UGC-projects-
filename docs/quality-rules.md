@@ -24,5 +24,13 @@ Generated from `src/ugc/quality.py`; edit the rules there. The writer, director,
 | Q18 | No real person's likeness | judged (rights) | No real person's face, voice or name stands in as a character unless they gave permission. |
 | Q19 | Loops cleanly | judged (render) | When a reel is meant to replay, its last moment leads straight back into its first. |
 | Q20 | Words in the audience's own language and script | judged (script) | Lyrics and on-screen text use the song's or viewer's own language and script (for example Devanagari for Hindi), spelled correctly. |
+| Q21 | Frame 0 is already moving | measured (render) | The first frame is not black or empty and the picture has changed by 0.5 seconds. |
+| Q22 | First word within half a second | measured (timeline) | The first spoken word starts within 0.5 seconds; no silent lead-in. |
+| Q23 | Every visual proves a claim | measured (script) | Each beat with a screen, slide, photo or clip names the claim it proves and what the viewer sees. |
+| Q24 | AI visuals are rare | measured (script) | At most one AI picture or clip per five beats; face, screen and slide come first. |
+| Q25 | Sounds like a person | measured (script) | Spoken lines and the caption have no stock AI phrases, staged openers, not-X-but-Y lines or dash chains. |
+| Q26 | No made-up numbers | judged (script) | Every number on screen comes from the brief or a named source; otherwise it is cut. |
+| Q27 | Fills the vertical frame | measured (render) | Picture fills 1080x1920 with no letterbox bars; a 16:9 piece is re-composed, not boxed. |
+| Q28 | Small details move too | judged (render) | Secondary motion sells it: debris, falling letters, pieces settling after the main move. |
 
-Where they come from: the split listicle (counter, short cards), the story-loop reel (open question), the lyric video (cuts on the beat, moving camera), the Reels Factory edit (one palette, a sound on every cut, 2-second scenes, eased motion, type pairing), the voxel lyric reel (one continuous shot, a seamless loop, lyrics in Devanagari) and Instagram's own interface (safe zones). See docs/reel-insights.md.
+Where they come from: the split listicle (counter, short cards), the story-loop reel (open question), the lyric video (cuts on the beat, moving camera), the Reels Factory edit (one palette, a sound on every cut, 2-second scenes, eased motion, type pairing), the voxel lyric reel (one continuous shot, a seamless loop, lyrics in Devanagari), Ootto's hook checklist (frame 0 moving, first word fast, no made-up numbers, sounds human), the code-built 3D reel (secondary motion, native vertical), reels-factory's script gate (visual = proof, AI visuals rare) and Instagram's own interface (safe zones). See docs/reel-insights.md.
