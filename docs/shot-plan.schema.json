@@ -343,6 +343,17 @@
       "title": "Title",
       "type": "string"
     },
+    "genre": {
+      "default": "explainer",
+      "enum": [
+        "explainer",
+        "technique",
+        "story",
+        "music"
+      ],
+      "title": "Genre",
+      "type": "string"
+    },
     "width": {
       "default": 1080,
       "title": "Width",

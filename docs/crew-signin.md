@@ -43,8 +43,16 @@ run carries on without it and says so.
   1% of the five-hour limit. Each picture runs in its own empty folder, waits up to
   `picture_timeout_sec` (300 s by default) and is upscaled to the video size (1080x1920, Lanczos).
   If agy needed extra flags on the PC to save the file, put them in `agy_picture_args`.
-- **ChatGPT pictures (`codex_image`):** Codex runs from a script on your ChatGPT sign-in, but its
-  picture tool hasn't been tested, so this stays a slot and falls back.
+- **ChatGPT pictures (`codex_image`):** made by `codex exec` on your ChatGPT sign-in, no key.
+  OpenAI's Codex pricing page lists `codex exec` and scriptable workflows on paid ChatGPT plans
+  and says built-in image generation counts toward the same limits, about 3 to 5 times a text
+  turn (the Free plan has no image generation). Its sign-in page says never to expose Codex in
+  untrusted or public environments and to treat `~/.codex/auth.json` like a password, so run it
+  only on your own PC. A test on the PC (Codex 0.180.0) made a 941x1672 picture in about
+  2 minutes. Each picture runs in its own empty folder with `--sandbox workspace-write`, the
+  API keys are removed from its environment, and the result is upscaled to 1080x1920. Extra
+  flags, if your PC needed any, go in `codex_picture_args`.
+- Antigravity is tried first for picture shots, then Codex, then the paid picture APIs.
 - When neither runs, picture shots fall back to the Gemini or OpenAI picture APIs (paid, key or
   Google sign-in for the API) and then to a free card.
 

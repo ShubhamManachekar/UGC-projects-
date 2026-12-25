@@ -173,7 +173,8 @@ ugc render-shots content/shot_plan.json --out out/video.mp4
 ugc crew-status
 ```
 
-With `--music` the cuts snap to the beat (librosa when installed: `pip install -e '.[beats]'`).
+With `--genre story` (or `music`) no technique or step cards are drawn, so a story keeps its
+spell; explainers and technique videos name each technique on screen. With `--music` the cuts snap to the beat (librosa when installed: `pip install -e '.[beats]'`).
 A beat's `broll` can be a folder of pictures (`0_back.png`, `1_mid.png`, `2_front.png`): they become
 layers that move at different speeds. `python examples/make_demo_art.py` draws two such sets for the
 demo, and Three.js has a lit set (`kind: stage`) with a glowing core that lights the stone around it.

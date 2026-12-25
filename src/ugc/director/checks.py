@@ -21,10 +21,13 @@ def check_plan(plan: ShotPlan) -> list[RuleResult]:
     else:
         out.append(_r("Q6", None, "no beat grid"))
 
-    bad = [s.index + 1 for s in plan.shots
-           if not s.technique or vague_words(s.technique) or not s.technique_note]
-    out.append(_r("Q36", not bad, "every shot names its technique" if not bad else
-                  f"shots {', '.join(map(str, bad))} have no precise technique name and line"))
+    if not plan.shows_labels:
+        out.append(_r("Q36", None, f"a {plan.genre} shows no technique labels"))
+    else:
+        bad = [s.index + 1 for s in plan.shots
+               if not s.technique or vague_words(s.technique) or not s.technique_note]
+        out.append(_r("Q36", not bad, "every shot names its technique" if not bad else
+                      f"shots {', '.join(map(str, bad))} have no precise technique name and line"))
 
     moves = [s.camera.move for s in plan.shots]
     runs = [i + 1 for i in range(2, len(moves)) if moves[i] == moves[i - 1] == moves[i - 2]]

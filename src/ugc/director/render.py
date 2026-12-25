@@ -98,11 +98,12 @@ def _make(layer: Layer, shot: PlannedShot, plan: ShotPlan, work: Path, tag: str,
     if tool in ("speaker", "screen", "picture"):
         src = Path(layer.source)
         return src, src.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}
-    if tool == "antigravity_image":
-        from .signin_pictures import antigravity_picture
+    if tool in ("antigravity_image", "codex_image"):
+        from .signin_pictures import antigravity_picture, codex_picture
 
-        return antigravity_picture(layer.prompt or layer.text, work / f"{tag}.png",
-                                   width=plan.width, height=plan.height), True
+        make = antigravity_picture if tool == "antigravity_image" else codex_picture
+        return make(layer.prompt or layer.text, work / f"{tag}.png",
+                    width=plan.width, height=plan.height), True
     if tool in ("gemini_image", "openai_image"):
         from ..visuals.images import generate_image
 
@@ -124,7 +125,7 @@ def _make(layer: Layer, shot: PlannedShot, plan: ShotPlan, work: Path, tag: str,
 def _card_filters(shot: PlannedShot, plan: ShotPlan, work: Path, tag: str) -> list[str]:
     """Technique card (reels 20 and 22): optional STEP 02/05 with a segmented bar, the
     technique's name and one plain line, sized to fit its box, in the safe zone, fading in."""
-    if not shot.technique:
+    if not shot.technique or not plan.shows_labels:     # stories carry no technique labels
         return []
     k = plan.width / 1080
     avoid = None

@@ -12,6 +12,7 @@ interface, another agent, you by hand) can rely on this page and on
 |---|---|---|
 | `version` | string | `"1"` |
 | `title` | string | the video's title |
+| `genre` | `explainer`, `technique`, `story`, `music` | explainers and technique videos show technique and step cards (rule Q36); stories and music videos never do |
 | `width`, `height`, `fps` | int | output size, 1080 x 1920 at 30 by default |
 | `music` | path or null | your own or free-licensed track (rule Q17) |
 | `bpm`, `beats` | number, list of seconds | the beat grid the cuts snap to (rule Q6) |
@@ -74,7 +75,7 @@ faster than the layer behind. Words and keyed numbers over a picture sit on a da
 | `openai_image` | an OpenAI picture | paid | `OPENAI_API_KEY` |
 | `omni_clip` | a generated clip (Gemini Omni Flash) | paid | `GEMINI_API_KEY` or Google sign-in |
 | `antigravity_image` | a Gemini picture through your Google sign-in (Antigravity, no key) | your plan's limits | `agy` installed and signed in, `crew_signin.enabled` |
-| `codex_image` | a picture through your ChatGPT sign-in | your plan | a slot until Codex pictures are tested; it falls back |
+| `codex_image` | a picture through your ChatGPT sign-in (Codex, no key) | your plan's Codex limits | `codex` installed and signed in, `crew_signin.enabled` |
 
 A tool that can't run here is swapped for the next one in its fallback chain, ending at `card`, and
 the swap is written to `notes` and `fallback_from`. `ugc crew-status` lists what is ready.

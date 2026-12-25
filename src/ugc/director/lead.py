@@ -42,7 +42,8 @@ def direct(script: DirectedScript, crew: Crew, *, status: dict[str, str | None] 
     if res.ok:
         lead_plan = ShotPlan.model_validate(parse_json(res.text))
         # The lead may not move the music or the beat grid.
-        plan = lead_plan.model_copy(update={"music": draft.music, "bpm": draft.bpm,
+        plan = lead_plan.model_copy(update={"genre": draft.genre, "music": draft.music,
+                                            "bpm": draft.bpm,
                                             "beats": draft.beats, "width": draft.width,
                                             "height": draft.height, "fps": draft.fps})
         for s in plan.shots:

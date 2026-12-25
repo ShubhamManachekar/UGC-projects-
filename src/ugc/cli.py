@@ -384,6 +384,7 @@ def plan_shots_cmd(
     speaker: str | None = typer.Option(None, help="Talking-head footage the speaker shots cut from."),
     screen: str | None = typer.Option(None, help="Screen recording for proof shots."),
     crew: bool = typer.Option(False, help="Let the crew lead (Opus) rewrite the plan; workers fill in prompts."),
+    genre: str = typer.Option("explainer", help="explainer | technique | story | music (stories show no technique labels)."),
     out: str = typer.Option("content/shot_plan.json", help="Where to save the plan (JSON)."),
     render: str | None = typer.Option(None, help="Also render the plan to this .mp4."),
     width: int = 1080,
@@ -401,9 +402,11 @@ def plan_shots_cmd(
         from .director.crew import Crew
         from .director.lead import direct
 
-        plan, log = direct(s, Crew(), music=music, footage=footage, width=width, height=height)
+        plan, log = direct(s, Crew(), music=music, footage=footage, width=width, height=height,
+                           genre=genre)
     else:
-        plan = plan_shots(s, music=music, footage=footage, width=width, height=height)
+        plan = plan_shots(s, music=music, footage=footage, width=width, height=height,
+                          genre=genre)
     table = Table("#", "time", "tool (layers)", "camera", "into next", "technique", "made by")
     for sh in plan.shots:
         tools = " + ".join(layer.tool for layer in sh.layers)

@@ -205,7 +205,8 @@ def technique_for(tool: str, spec: MotionScene | None, cam: Camera) -> tuple[str
 def plan_shots(script: DirectedScript, *, footage: dict[str, str] | None = None,
                music: str | None = None, bpm: float | None = None, width: int = 1080,
                height: int = 1920, fps: int = 30, status: dict[str, str | None] | None = None,
-               step_cards: bool = True, beats: list[float] | None = None) -> ShotPlan:
+               step_cards: bool = True, beats: list[float] | None = None,
+               genre: str = "explainer") -> ShotPlan:
     footage = {k: v for k, v in (footage or {}).items() if v}
     status = status if status is not None else tool_status()
     notes: list[str] = []
@@ -263,13 +264,14 @@ def plan_shots(script: DirectedScript, *, footage: dict[str, str] | None = None,
             trans, tsec = "light_sweep", 0.4      # step to step (reel 22)
         else:
             trans, tsec = "cut", 0.0
-        step = script.counter_for(i) if step_cards and len(items) >= 2 else ""
+        step = (script.counter_for(i) if step_cards and genre in ("explainer", "technique")
+                and len(items) >= 2 else "")
         shots.append(PlannedShot(
             index=i, beat=i, start=start, end=end, layers=layers, camera=cam, transition=trans,
             transition_sec=tsec, technique=tech, technique_note=note, step=step,
             worker=MAKER.get(tool, ""), reason=why if not swapped else f"{why}; {swapped}",
             fallback_from=want if swapped else ""))
-    return ShotPlan(title=script.title, width=width, height=height, fps=fps, music=music,
+    return ShotPlan(title=script.title, genre=genre, width=width, height=height, fps=fps, music=music,
                     bpm=bpm, beats=grid, shots=shots, notes=notes)
 
 

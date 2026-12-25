@@ -73,7 +73,9 @@ crew_signin:
   claude_bin: claude
   codex_bin: codex
   agy_bin: agy
-  # Pictures through Antigravity on your Google sign-in (the `antigravity_image` tool), no key.
-  # The PC test took about 100 s and ~1% of the five-hour limit per picture.
+  # Pictures on your sign-ins, no key: Antigravity (`antigravity_image`, PC test ~100 s and ~1%
+  # of the five-hour limit) and Codex (`codex_image`, PC test ~2 min; a picture counts as about
+  # 3 to 5 text turns of your ChatGPT plan's Codex limits).
   picture_timeout_sec: 300
-  agy_picture_args: []      # extra agy flags your PC test needed to save the file, if any
+  agy_picture_args: []      # extra flags your PC test needed to save the file, if any
+  codex_picture_args: []

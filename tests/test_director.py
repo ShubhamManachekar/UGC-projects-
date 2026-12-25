@@ -567,3 +567,50 @@ def test_fallback_scenes_invent_no_numbers():
     plan = plan_shots(demo(), status=READY | {"three": "no node"})
     hook = plan.shots[0].base
     assert hook.tool == "manim" and hook.motion.kind == "steps" and not hook.motion.values
+
+
+def test_stories_show_no_technique_labels(tmp_path):
+    from ugc.director.render import _card_filters
+
+    plan = plan_shots(demo(), status=READY, genre="story")
+    assert plan.genre == "story" and not plan.shows_labels
+    assert all(s.step == "" for s in plan.shots)
+    res = {r.id: r for r in check_plan(plan)}
+    assert res["Q36"].status == "skip"
+    plan.shots[0].technique = ""                       # even with no names it does not fail
+    assert {r.id: r for r in check_plan(plan)}["Q36"].status == "skip"
+    assert _card_filters(plan.shots[1], plan, tmp_path, "s01") == []
+    explainer = plan_shots(demo(), status=READY)
+    explainer.shots[0].technique = ""
+    assert {r.id: r for r in check_plan(explainer)}["Q36"].status == "fail"
+
+
+@pytest.mark.skipif(not FFMPEG, reason="ffmpeg not installed")
+def test_codex_picture_uses_the_signin_and_is_fitted(tmp_path, monkeypatch):
+    """A stand-in `codex exec` saves a 941x1672 picture (what the PC test got)."""
+    from ugc.director.signin_pictures import codex_picture
+
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    seen = {}
+
+    def fake_run(cmd, **kw):
+        seen.update(cmd=cmd, env=kw["env"], stdin=kw["input"])
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i",
+                        "color=navy:s=941x1672:d=1", "-frames:v", "1",
+                        str(Path(kw["cwd"]) / "picture.png")], check=True)
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    out = codex_picture("a lamp post at dusk", tmp_path / "pic", run=fake_run,
+                        cfg={"codex_bin": "codex", "picture_timeout_sec": 200})
+    probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=width,height",
+                            "-of", "csv=p=0", str(out)], capture_output=True, text=True, check=True)
+    assert probe.stdout.strip() == "1080,1920"
+    assert seen["cmd"][:2] == ["codex", "exec"] and seen["cmd"][-1] == "-"
+    assert "OPENAI_API_KEY" not in seen["env"]          # uses the ChatGPT sign-in, not the key
+    assert "lamp post" in seen["stdin"]
+
+
+def test_signin_picture_tools_fall_back_to_each_other():
+    st = READY | {"antigravity_image": "off", "codex_image": None}
+    assert resolve("antigravity_image", st)[0] == "codex_image"
+    assert resolve("gemini_image", st)[0] == "codex_image"

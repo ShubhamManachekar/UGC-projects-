@@ -32,6 +32,10 @@ Ease = Literal["linear", "ease_in", "ease_out", "ease_in_out"]
 Transition = Literal["cut", "wipe", "light_sweep", "whip", "fade"]
 TRANSITIONS: tuple[str, ...] = Transition.__args__  # type: ignore[attr-defined]
 Role = Literal["base", "overlay", "foreground"]
+# What kind of video it is. Explainers and technique videos name each technique on screen
+# (rule Q36); a story or a music video never shows those labels, since they break the spell.
+Genre = Literal["explainer", "technique", "story", "music"]
+LABELLED_GENRES = ("explainer", "technique")
 
 
 class Camera(BaseModel):
@@ -97,6 +101,7 @@ class PlannedShot(BaseModel):
 class ShotPlan(BaseModel):
     version: str = PLAN_VERSION
     title: str = ""
+    genre: Genre = "explainer"
     width: int = 1080
     height: int = 1920
     fps: int = 30
@@ -109,6 +114,10 @@ class ShotPlan(BaseModel):
     @property
     def duration(self) -> float:
         return round(self.shots[-1].end, 3) if self.shots else 0.0
+
+    @property
+    def shows_labels(self) -> bool:
+        return self.genre in LABELLED_GENRES
 
     def cuts(self) -> list[float]:
         return [s.start for s in self.shots[1:]]
