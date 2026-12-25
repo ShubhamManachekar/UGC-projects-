@@ -9,6 +9,7 @@ from pathlib import Path
 
 from ..direction.models import Beat, BeatKind, DirectedScript, shows_number
 from ..motion.models import MotionScene
+from ..utils import existing_path
 from . import beatsync
 from .plan import Camera, Layer, PlannedShot, ShotPlan
 from .tools import TOOLS, resolve, tool_status
@@ -55,9 +56,9 @@ MEDIA = {".png", ".jpg", ".jpeg", ".webp", ".mp4", ".mov", ".webm"}
 def picture_layers(text: str) -> list[str]:
     """Files to use for a beat: one file, or a folder of pictures used as layers back to front
     (sorted by name: 0_back.png, 1_mid.png, 2_front.png)."""
-    if not text:
+    p = existing_path(text)
+    if p is None:
         return []
-    p = Path(text)
     if p.is_file() and p.suffix.lower() in MEDIA:
         return [str(p)]
     if p.is_dir():
