@@ -125,6 +125,12 @@ pulses with the music, and each lyric line gets its own colour. Lyrics are plain
 (`[mm:ss.xx] words`). Hindi and other Indian scripts get a font that can draw them. Only music you own,
 CC0, public domain or CC BY / BY-SA (with a credit) is accepted; anything else is refused.
 
+## Named looks for pictures
+Models do little with "realistic" or "cinematic". Set `visuals.look` in `config/providers.yaml`
+(`neon_night`, `golden_hour`, `studio_product`, `paper_craft`, `documentary`) and paid picture and
+clip prompts drop those words and name the lighting instead: what glows, what reflects, where the
+light comes from. Rule Q35 flags b-roll notes that still use the empty words.
+
 ## Progress bar and sourced claims
 `ugc edit --progress` adds a bar that fills as the video plays, with flags for the beats the video
 promised (a proof beat, a number on screen). Each flag shows "?" until the video reaches it, then
@@ -162,7 +168,7 @@ must appear in the brief, and lines that sound machine-written are flagged. `ugc
 layout puts captions in the calmest band of the frame (or leaves them off if every band is busy).
 
 ## Quality rules
-`docs/quality-rules.md` (also `ugc quality-rules`) lists 34 house rules. The writer, director, blind
+`docs/quality-rules.md` (also `ugc quality-rules`) lists 35 house rules. The writer, director, blind
 reviewers and inspectors get them in their prompts; code measures the measurable ones (hook length,
 scene pace, cuts on the beat, sound on cuts, palette and contrast, safe zones, caption size, picture,
 loudness, music licence) on every `ugc edit`, `ugc crew` and `ugc lyric-video` run and prints the score.

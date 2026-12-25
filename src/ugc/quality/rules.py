@@ -94,6 +94,9 @@ RULES: list[Rule] = [
     Rule("Q34", "Say what was rebuilt or written by AI", "judged", "render",
          "When a page is rebuilt, a quote re-typeset or lines written by AI, a small on-screen note "
          "says so, e.g. 'Quotes from irs.gov, page rebuilt'."),
+    Rule("Q35", "Name the look, not the adjective", "measured", "script",
+         "B-roll notes and picture prompts name techniques (what glows, what reflects, where the "
+         "light comes from) instead of 'realistic', 'cinematic' or 'high quality'."),
 ]
 BY_ID = {r.id: r for r in RULES}
 
@@ -147,6 +150,7 @@ def rules_markdown() -> str:
             "sounds human), the code-built 3D reel (secondary motion, native vertical), "
             "the awesome-claude-video-skills bake-off (delivery checks, a look of its own), "
             "the illusion-of-novelty reel (reveal, contrast, number, proof; sources; a progress bar), "
+            "the named-lighting reel (techniques, not 'realistic'), "
             "reels-factory's script gate (visual = proof, AI visuals rare) and Instagram's own interface (safe zones). See "
             "docs/reel-insights.md."), ""]
     return "\n".join(out)

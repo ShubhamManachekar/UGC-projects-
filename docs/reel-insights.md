@@ -23,6 +23,7 @@ or copied, and no tool they mention is installed without a separate check (paid 
 | 16 | uzaircreatives52 | A 3D motion graphic built entirely in code by Claude Opus 5.6 |
 | 17 | nextgenaihubs | A pointer to one GitHub list of agent video skills |
 | 18 | quinn.tests.ai | Making a boring topic addictive: the "illusion of novelty" in four steps |
+| 19 | rigmatik | "Don't tell AI to make it realistic": name the lighting techniques instead |
 
 ## 1. Split-screen listicle (theamirafridi)
 **What it shows:** a top panel with the item name and a "02/09" counter, the speaker below,
@@ -211,6 +212,20 @@ as "Source: ..." when a beat has no label), Q33 (show the road ahead; judged), Q
 rebuilt or AI-written; judged). New `ugc edit --progress`: a bar that fills over the video with
 flags for the number and proof beats, white with a "?" until the video reaches them.
 
+## 19. Name the look, not the adjective (rigmatik)
+**What it shows:** a stylised 3D night street (umbrella, rain, a neon fish sign, a phone box)
+split down the middle into Before and After. The "after" side comes from naming techniques one by
+one instead of asking for "realistic": each tip is a titled card (for example "Emissive bloom: neon
+spills onto what's around it") with a pointer line to where it shows in the frame, and a segmented
+bar along the top counts the tips. (I watched the opening and one tip card; the browser stopped
+playback after that, so the full list of tips isn't recorded here.)
+**In the repo:** `ugc.visuals.look` with named looks (`neon_night`, `golden_hour`,
+`studio_product`, `paper_craft`, `documentary`), each a list of concrete lighting and lens terms.
+Set `visuals.look` in `config/providers.yaml` and every paid picture or clip prompt has its empty
+adjectives removed and the look's techniques added (off by default). Rule Q35 (measured) fails a
+script whose b-roll notes say "realistic", "cinematic", "4K" and the like, and the writer is told
+to describe what glows, what reflects and where the light comes from.
+
 ## Two repositories studied (both MIT)
 **aslanzubairaev/reels-factory:** a desktop studio plus Claude Code agents that take an idea to a
 recorded reel: trend → script as JSON parts (90 s cap) validated by a script → backgrounds (HTML
@@ -245,3 +260,4 @@ if you want one installed, it gets scanned first.
 - Written quality rules checked by every agent and by code (reels 13, 14, 15, 16).
 - Script gate, visual = proof, hook checklist, AI-tell lint, caption zones, post files (two repos).
 - Reveal, contrast, number, proof; sourced claims; progress bar with flags (reel 18).
+- Named looks instead of "realistic" in picture prompts and b-roll notes (reel 19).
