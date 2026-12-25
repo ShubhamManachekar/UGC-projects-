@@ -10,15 +10,13 @@ import tempfile
 from itertools import pairwise
 from pathlib import Path
 
-from .models import MotionScene
+from .models import HINDI_FILE, MotionScene, has_hindi
 
 FRAME_H = 16.0                                   # scene units; width follows the aspect ratio
-# Windows has no bold font that Manim finds Hindi letters in, so the project brings one.
-HINDI_FILE = Path(__file__).parents[1] / "app" / "static" / "fonts" / "AnekDevanagari-Bold.ttf"
 
 
 def _font(text: str) -> str:
-    return "Anek Devanagari" if any("\u0900" <= ch <= "\u097f" for ch in text) else "Inter"
+    return "Anek Devanagari" if has_hindi(text) else "Inter"
 
 
 def available() -> str | None:
