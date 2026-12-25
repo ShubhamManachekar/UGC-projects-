@@ -57,7 +57,7 @@ def group_words(words: list[Word], max_words: int = 3, max_gap: float = 0.6) -> 
     cur: list[Word] = []
     for w in words:
         if cur and (len(cur) >= max_words or w.start - cur[-1].end > max_gap
-                    or cur[-1].text.endswith((".", "!", "?", ","))):
+                    or cur[-1].text.endswith((".", "!", "?", ",", "।"))):
             groups.append(cur)
             cur = []
         cur.append(w)

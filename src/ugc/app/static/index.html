@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UGC studio</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top">
+  <a class="brand" href="#/"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="2" width="11" height="20" rx="2.5"/><path d="M6.5 11h11"/><path class="brand-play" d="m10.6 14.4 3.6 2.2-3.6 2.2z"/></svg>UGC studio</a>
+  <nav aria-label="Main">
+    <a href="#/" data-nav="home">Videos</a>
+    <a href="#/tools" data-nav="tools">Tools</a>
+    <a href="#/activity" data-nav="activity">Activity<span class="running" id="running" hidden></span></a>
+  </nav>
+  <button class="quiet" id="quit" type="button">Close app</button>
+</header>
+<main id="main" tabindex="-1"><p class="loading">Opening…</p></main>
+<div class="sr" id="live" aria-live="polite"></div>
+<div id="toast" class="toast" role="status" hidden></div>
+<noscript><p>This app needs JavaScript, which your browser has turned off.</p></noscript>
+</body>
+</html>

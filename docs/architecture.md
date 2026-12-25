@@ -30,6 +30,7 @@ visuals/ (+ motion/) ─▶ editor/ ─▶ out/<name>/final.mp4 + openfilm/ + ca
 | Path | What lives there |
 | --- | --- |
 | `cli.py` | Every `ugc` command. Thin: each command calls into a package below. |
+| `app/` | The app in your browser and the plain commands (`ugc app`, `new`, `next`, `videos`, `status`). It keeps each video in a folder, runs the other packages one step at a time in a child process, and holds no video logic of its own. See `docs/app.md`. |
 | `config.py`, `config/` | Channels, persona, policies and provider settings (YAML). |
 | `safety.py` | SFW policy checks on prompts, scripts and publishing. Run before anything is made. |
 | `registry.py` | Name → provider lookup; provider modules register themselves on import. |

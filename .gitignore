@@ -12,6 +12,7 @@ content/
 *.jpg
 *.jpeg
 !docs/**/*.png
+!src/ugc/app/static/*.png
 
 # Python
 __pycache__/

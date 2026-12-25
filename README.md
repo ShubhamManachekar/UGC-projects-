@@ -29,6 +29,22 @@ cp .env.example .env             # then fill in the keys you have
 ffmpeg -version                  # required for assembly (install if missing)
 ```
 
+## The app: make a video without the commands
+```bash
+ugc app                          # opens in your browser; on Windows, double-click "UGC studio.bat"
+```
+It takes a video from idea to finished file in six steps: idea, script, shots, pictures, preview,
+finish. It shows what's running, explains what failed, and asks before any step that costs money.
+It runs on this computer only. The same steps in a terminal:
+
+```bash
+ugc new "3 free tools that replace paid apps"   # start a video (--script words.txt for your own words)
+ugc next                                        # do the next step; asks before it spends
+ugc videos                                      # your videos and what each one needs
+ugc status                                      # what's signed in and installed
+```
+How it works and what it checks: [docs/app.md](docs/app.md).
+
 ## Usage
 ```bash
 ugc doctor                       # which API keys are present
