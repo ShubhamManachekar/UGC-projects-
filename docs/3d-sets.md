@@ -35,7 +35,7 @@ Measured on a 4-core processor with no graphics card:
 | --- | --- | --- |
 | Quick look | 360 x 640 | 5 to 10 seconds |
 | Moving preview of 3 seconds | 270 x 480, 10 pictures a second | about 1 minute |
-| Real render, `fast` | 540 x 960, sharpened to full size | 8 to 10 seconds a frame, so 12 to 16 minutes for 3 seconds |
+| Real render, `fast` | 540 x 960, sharpened to full size | 8 to 11 seconds a frame, so 12 to 16 minutes for 3 seconds |
 | Real render, `good` | 720 x 1280, sharpened to full size | about 25 seconds a frame |
 
 `auto` picks `good` when Blender finds a graphics card and `fast` when it doesn't. A graphics card is

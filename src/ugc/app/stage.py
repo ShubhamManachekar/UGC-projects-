@@ -8,6 +8,7 @@ scene, so a picture never shows next to choices it wasn't made from.
 from __future__ import annotations
 
 import hashlib
+import os
 import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -116,11 +117,24 @@ def shown(video: videos.Video, shot: render.Shot) -> Path:
 
 
 def show(video: videos.Video, shot: render.Shot) -> Path:
-    """Copy a finished look or clip into the video's folder, where the page can load it."""
+    """Put a finished look or clip in the video's folder, where the page can load it. It is the same
+    file under a second name where the disk can do that, so it takes no more room."""
     dest = shown(video, shot)
     dest.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(shot.result, dest)
+    dest.unlink(missing_ok=True)
+    try:
+        os.link(shot.result, dest)
+    except OSError:
+        shutil.copyfile(shot.result, dest)
     return dest
+
+
+def show_made(video: videos.Video, script_hash: str, plan: ShotPlan) -> None:
+    """The clips that were rendered while the video was made also show in the Shots step."""
+    for i in range(len(plan.shots)):
+        shot = shot_of(video, script_hash, plan, i, "full")
+        if shot and shot.result.is_file() and not shown(video, shot).is_file():
+            show(video, shot)
 
 
 def describe(video: videos.Video, script_hash: str, plan: ShotPlan, i: int, pick: dict[str, str], url: Any) -> dict[str, Any]:

@@ -491,6 +491,14 @@ def test_quick_look_then_the_real_one_from_the_app(app, fake):
     assert len(done["done_steps"]) == 1                       # its progress isn't a list of steps
     _done, now = run("full")
     assert now["finished"] and now["full"]
+    video, code = videos.get(v["id"]), videos.script_hash(videos.load_script(videos.get(v["id"])))
+    from ugc.app import director
+
+    plan = director.build(video, videos.load_script(video), ready("blender", "card", "picture", "mascot"))
+    clip = stage_app.shown(video, stage_app.shot_of(video, code, plan, 0, "full"))
+    clip.unlink()                                              # as when it was rendered by making the video
+    stage_app.show_made(video, code, plan)
+    assert app.view(v["id"])["shots"][0]["stage"]["full"] and clip.is_file()
     changed = app.set_shot(v["id"], 0, {"light": "ghost"})["shots"][0]["stage"]
     assert "look" not in changed and not changed["finished"]
 

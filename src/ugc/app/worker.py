@@ -319,6 +319,7 @@ def _render_drawn(video: videos.Video) -> dict:
             shot.technique = ""
     with nothing_else_billed(), watching("ugc.director.render", render_shot="Drawing a shot", join="Joining the shots"):
         render_plan(drawn, bare, work=work / "shots", status=status)
+        stage_app.show_made(video, videos.script_hash(script), drawn)
     final = out / "final.mp4"
     if s.captions:
         doing("Putting the words on screen")
