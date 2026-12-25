@@ -12,15 +12,16 @@ How each member runs, sign-ins first (what each provider's own docs allow, check
 - gemini: Google Antigravity CLI, `agy -p`, using the sign-in cached by an interactive `agy`
   session; uses your Google AI plan's Antigravity limits. With GEMINI_API_KEY it bills the key.
 
-All of this is OFF until `crew_signin.enabled: true` in config/providers.yaml (or
-UGC_SIGNIN_CREW=1), because whether the PC's installs can be scripted is still being tested.
-A member that isn't installed, signed in or switched on is skipped, and the job goes to the
-next member on its route; the run carries on.
+A member works as soon as its tool is installed and signed in (`signin.py` asks the tool itself).
+Switch one account off in the app, or all of them with `crew_signin.enabled: false` in
+config/providers.yaml or UGC_SIGNIN_CREW=0. A member that can't work is skipped, and the job goes
+to the next one on its route; the run carries on.
 """
 from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -30,6 +31,7 @@ from pathlib import Path
 
 from .. import config
 from ..utils import parse_json
+from . import signin
 
 
 @dataclass(frozen=True)
@@ -71,7 +73,7 @@ USES = {
     "anthropic_api": "Anthropic API tokens, billed to the key or Console sign-in",
 }
 
-DEFAULTS = {"enabled": False, "prefer": "signin", "timeout_sec": 600, "max_redos": 1,
+DEFAULTS = {"enabled": True, "prefer": "signin", "timeout_sec": 600, "max_redos": 1,
             "claude_bin": "claude", "codex_bin": "codex", "agy_bin": "agy",
             "picture_timeout_sec": 300, "agy_picture_args": [], "codex_picture_args": []}
 
@@ -79,9 +81,13 @@ DEFAULTS = {"enabled": False, "prefer": "signin", "timeout_sec": 600, "max_redos
 def settings() -> dict:
     cfg = dict(DEFAULTS)
     cfg.update(config.providers().get("crew_signin", {}) or {})
-    if os.environ.get("UGC_SIGNIN_CREW") == "1":
-        cfg["enabled"] = True
+    if os.environ.get("UGC_SIGNIN_CREW") in ("0", "1"):
+        cfg["enabled"] = os.environ["UGC_SIGNIN_CREW"] == "1"
     return cfg
+
+
+_LIMIT = re.compile(r"(usage|weekly|session|rate|hour|quota)\S*\s+limit|limit (reached|will reset)|hit your .*limit"
+                    r"|out of (tokens|usage|credits)|quota (exceeded|reached)|RESOURCE_EXHAUSTED", re.IGNORECASE)
 
 
 class CrewRunError(RuntimeError):
@@ -109,35 +115,29 @@ class JobResult:
         return bool(self.worker)
 
 
-def _env_without(*keys: str) -> dict[str, str]:
-    env = dict(os.environ)
-    for k in keys:
-        env.pop(k, None)
-    return env
-
-
 class Crew:
     """Runs jobs on the members that are available; the lead checks and can send work back."""
 
     def __init__(self, cfg: dict | None = None, *, which: Callable[[str], str | None] = shutil.which,
-                 run: Callable[..., subprocess.CompletedProcess] = subprocess.run,
+                 run: Callable[..., subprocess.CompletedProcess] = signin.run,
                  api_ask: Callable[[Worker, str], str] | None = None):
         self.cfg = cfg or settings()
         self.which = which
         self.run = run
         self.api_ask = api_ask
         self.calls: dict[str, dict] = {}
+        self.out: dict[str, str] = {}          # tools that ran out of their plan's limit in this run
 
     # ── who can work ───────────────────────────────────────────────────────────
     def backend(self, w: Worker) -> tuple[str | None, str]:
         """(backend, reason). backend None means the member sits this run out."""
-        if self.cfg.get("enabled"):
-            binary = self.cfg[f"{w.cli}_bin"]
-            if self.which(binary):
-                return {"claude": "claude_code", "codex": "codex", "agy": "antigravity"}[w.cli], ""
-            signin_why = f"{binary} not installed"
+        if w.cli in self.out:
+            signin_why = self.out[w.cli]
         else:
-            signin_why = "sign-in crew is off (crew_signin.enabled)"
+            now = signin.state(signin.BY_BINARY[w.cli].id, self.cfg, which=self.which, runner=self.run)
+            if now.ready:
+                return {"claude": "claude_code", "codex": "codex", "agy": "antigravity"}[w.cli], ""
+            signin_why = now.why
         if w.family == "claude" and self.api_ask is not None:
             return "anthropic_api", ""
         return None, signin_why
@@ -155,6 +155,10 @@ class Crew:
         as CrewRunError, so the job moves on to the next member."""
         try:
             return self._ask(w, prompt)
+        except CrewRunError as exc:
+            if _LIMIT.search(str(exc)):        # its other members share the limit, so don't try them too
+                self.out[w.cli] = f"{signin.BY_BINARY[w.cli].tool} has used up its plan's limit for now"
+            raise
         except subprocess.TimeoutExpired as exc:
             raise CrewRunError(f"{w.name}: no answer within {exc.timeout:.0f} s") from exc
         except OSError as exc:
@@ -165,15 +169,16 @@ class Crew:
         if backend is None:
             raise CrewRunError(f"{w.name}: {why}")
         timeout = float(self.cfg.get("timeout_sec", 600))
+        path = signin.find(self.cfg[f"{w.cli}_bin"], self.which) if backend != "anthropic_api" else ""
         if backend == "anthropic_api":
             assert self.api_ask is not None
             text, cost = self.api_ask(w, prompt), None
         elif backend == "claude_code":
-            cmd = [self.cfg["claude_bin"], "-p", "--model", w.model, "--output-format", "json",
+            cmd = [path, "-p", "--model", w.model, "--output-format", "json",
                    "--tools", "", "--no-session-persistence"]
             # Drop the API key so Claude Code uses the plan sign-in, not per-token billing.
             env = (os.environ.copy() if self.cfg.get("prefer") == "api"
-                   else _env_without("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"))
+                   else signin.clean_env("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"))
             p = self.run(cmd, input=prompt, capture_output=True, text=True, timeout=timeout,
                          env=env, check=False)
             try:
@@ -186,25 +191,29 @@ class Crew:
         elif backend == "codex":
             with tempfile.TemporaryDirectory() as d:
                 last = Path(d) / "last.txt"
-                cmd = [self.cfg["codex_bin"], "exec", "--skip-git-repo-check", "--sandbox",
-                       "read-only", "-o", str(last)]
+                cmd = [path, "exec", "--skip-git-repo-check", "--sandbox",
+                       "read-only", "-o", last.name]        # a plain name: a path could need quoting for a .cmd
                 if w.model:
                     cmd += ["-m", w.model]
                 cmd.append("-")                       # prompt on stdin
                 env = (os.environ.copy() if self.cfg.get("prefer") == "api"
-                       else _env_without("OPENAI_API_KEY", "CODEX_API_KEY"))
+                       else signin.clean_env("OPENAI_API_KEY", "CODEX_API_KEY"))
                 p = self.run(cmd, input=prompt, capture_output=True, text=True, cwd=d,
                              timeout=timeout, env=env, check=False)
                 if p.returncode != 0:
-                    raise CrewRunError(f"{w.name}: codex failed ({p.stderr[-300:]})")
+                    raise CrewRunError(f"{w.name}: codex failed ({(p.stderr or p.stdout)[-300:]})")
                 text = last.read_text(encoding="utf-8") if last.is_file() else p.stdout
                 cost = None
         else:                                          # antigravity
-            cmd = [self.cfg["agy_bin"], "-p", prompt, "--output-format", "json",
-                   "--print-timeout", str(int(timeout))]
+            cmd = [path, "-p", prompt, "--output-format", "json",
+                   "--print-timeout", f"{int(timeout)}s"]
             if w.model:
                 cmd += ["--model", w.model]
-            p = self.run(cmd, capture_output=True, text=True, timeout=timeout + 30, check=False)
+            if len(subprocess.list2cmdline(cmd)) > signin.MAX_COMMAND:
+                raise CrewRunError(f"{w.name}: this job is too long for agy, which takes it on the command line")
+            env = (os.environ.copy() if self.cfg.get("prefer") == "api"
+                   else signin.clean_env("GEMINI_API_KEY", "GOOGLE_API_KEY"))
+            p = self.run(cmd, capture_output=True, text=True, timeout=timeout + 30, env=env, check=False)
             try:
                 data = json.loads(p.stdout)
             except json.JSONDecodeError as exc:

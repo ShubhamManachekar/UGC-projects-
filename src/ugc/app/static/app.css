@@ -345,6 +345,11 @@ details[open] > .check-list, details[open] > ul { margin-top: 10px; }
 .ready .state, .done .state { color: var(--go); }
 .failed .state { color: var(--bad); }
 .fix { font-size: 0.97rem; margin-top: 4px; }
+.accounts li > :last-child:not(div) { align-self: center; }
+.accounts .toggle { padding: 4px 0; }
+.install { margin-top: 6px; }
+.install .row { align-items: center; gap: 4px 8px; margin-top: 4px; }
+.own > :not(summary) { margin-top: 8px; }
 
 .dialog { border: 0; border-radius: 12px; padding: 24px 26px; max-width: 500px; width: calc(100vw - 32px); background: var(--surface); color: var(--ink); }
 .dialog::backdrop { background: #04100fb3; }

@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import json
 import os
-import signal
 import subprocess
 import sys
 import threading
@@ -18,6 +17,7 @@ from typing import Any
 from dotenv import dotenv_values
 
 from .. import config, store
+from ..utils import kill_tree
 from . import plain, videos
 
 STEP_NAMES = {
@@ -230,15 +230,3 @@ def _spawn(spec: Path) -> subprocess.Popen:
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                             encoding="utf-8", errors="replace", env=child_env(), **extra)
 
-
-def kill_tree(proc: subprocess.Popen) -> None:
-    """Stop the worker and the ffmpeg it started."""
-    if proc.poll() is not None:
-        return
-    if sys.platform == "win32":
-        subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True, check=False)
-        return
-    try:
-        os.killpg(proc.pid, signal.SIGKILL)
-    except ProcessLookupError:
-        pass

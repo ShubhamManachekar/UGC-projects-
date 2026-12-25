@@ -74,8 +74,8 @@ faster than the layer behind. Words and keyed numbers over a picture sit on a da
 | `gemini_image` | a Gemini picture | paid | `GEMINI_API_KEY` or Google sign-in |
 | `openai_image` | an OpenAI picture | paid | `OPENAI_API_KEY` |
 | `omni_clip` | a generated clip (Gemini Omni Flash) | paid | `GEMINI_API_KEY` or Google sign-in |
-| `antigravity_image` | a Gemini picture through your Google sign-in (Antigravity, no key) | your plan's limits | `agy` installed and signed in, `crew_signin.enabled` |
-| `codex_image` | a picture through your ChatGPT sign-in (Codex, no key) | your plan's Codex limits | `codex` installed and signed in, `crew_signin.enabled` |
+| `antigravity_image` | a Gemini picture through your Google sign-in (Antigravity, no key) | your plan's limits | Gemini connected (Tools in the app) |
+| `codex_image` | a picture through your ChatGPT sign-in (Codex, no key) | your plan's Codex limits | ChatGPT connected (Tools in the app) |
 
 A tool that can't run here is swapped for the next one in its fallback chain, ending at `card`, and
 the swap is written to `notes` and `fallback_from`. `ugc crew-status` lists what is ready.

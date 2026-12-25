@@ -1,14 +1,15 @@
 // What's signed in and installed, and what has run.
 import { ago, api, attempt, fill, h, icon, rupees, toast } from "./ui.js";
-import { loadServices, poll, refresh, state } from "./app.js";
+import { accountRow, accounts, checkAgain } from "./accounts.js";
+import { loadServices, poll, state } from "./app.js";
 
 const GROUPS = [
-  ["ai", "AI services with a key", "These write, direct and draw. Each one bills your own account, and this app asks before every paid step."],
-  ["crew", "Your crew, on your own sign-ins", "No bill. They run through apps you're already signed in to on this PC, and count toward those plans' limits."],
+  ["ai", "Optional: services with a key", "You don't need these when your own accounts are connected. These write, direct and draw. Each one bills your own account, and this app asks before every paid step."],
+  ["crew", "Your crew", "Who does which job once its account above is connected."],
   ["tool", "On this PC", "Free. They do the cutting, captions, animations and sound."],
   ["other", "Only for the automatic pipeline", "Used by the ugc run command, not by the screens here."],
 ];
-const STATES = { ready: ["tick", "Ready"], needs_sign_in: ["cross", "Not signed in"], not_installed: ["cross", "Not installed"] };
+const STATES = { ready: ["tick", "Ready"], needs_sign_in: ["cross", "Not signed in"], not_installed: ["cross", "Not installed"], off: ["stop", "Switched off"] };
 
 /** Text with `commands` in backticks shown as code. */
 export const coded = (text) => text.split(/(`[^`]+`)/).map((t) => (t.startsWith("`") ? h("code", {}, t.slice(1, -1)) : t));
@@ -18,24 +19,21 @@ export async function tools(main) {
     fill(main, h("div", { class: "page" }, h("h1", {}, "Tools"), h("p", { class: "loading" }, "Checking what's on this PC…")));
     await loadServices();
   }
-  const again = async (button) => {
-    button.textContent = "Checking…";
-    await attempt(() => loadServices(true), button);
-    toast("Checked again");
-    await refresh();
-  };
   const keys = async (button) => {
     if (await attempt(() => api("open", { method: "POST", body: { what: "keys" } }), button)) toast("Opened. Save the file, then press Check again.");
   };
   fill(main, h("div", { class: "page" },
     h("div", { class: "page-head" }, h("div", {}, h("h1", {}, "Tools"), h("p", {}, "What's ready to use and what's missing. Keys stay in one file on this PC. This app only checks that they're filled in and never shows them.")),
-      h("div", { class: "head-buttons" }, h("button", { type: "button", onclick: (e) => again(e.currentTarget) }, icon("redo"), "Check again"),
+      h("div", { class: "head-buttons" }, h("button", { type: "button", onclick: (e) => checkAgain(e.currentTarget) }, icon("redo"), "Check again"),
         h("button", { type: "button", onclick: (e) => keys(e.currentTarget) }, icon("file"), "Open keys file"))),
+    accounts().length > 0 && h("section", { class: "tool-group" }, h("h2", {}, "Your accounts"),
+      h("p", {}, "Connect once, on the company's own sign-in page. No key and no bill. This app never sees your password."),
+      h("ul", { class: "tools accounts" }, accounts().map(accountRow))),
     GROUPS.map(([id, name, about]) => {
       const rows = state.services.filter((s) => s.group === id);
       return rows.length > 0 && h("section", { class: "tool-group" }, h("h2", {}, name), h("p", {}, about),
         h("ul", { class: "tools" }, rows.map((s) => h("li", { class: s.state },
-          h("span", { class: "state" }, icon(STATES[s.state][0]), s.how && s.state === "ready" ? `Ready, ${s.how.charAt(0).toLowerCase()}${s.how.slice(1)}` : STATES[s.state][1]),
+          h("span", { class: "state" }, icon(STATES[s.state][0]), s.how && s.state === "ready" ? `Ready, ${s.how.charAt(0).toLowerCase()}${s.how.slice(1)}` : s.group === "ai" && s.state === "needs_sign_in" ? "No key yet" : STATES[s.state][1]),
           h("div", {}, h("strong", {}, s.name), h("span", { class: "sub" }, coded(s.use), s.cost && `. ${s.cost}`),
             s.fix && h("p", { class: "fix" }, coded(s.fix)))))));
     })));

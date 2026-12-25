@@ -18,11 +18,11 @@ READY, NEEDS, MISSING = "ready", "needs_sign_in", "not_installed"
 
 # auth.status() name -> what the screens say about it
 _AI = {
-    "claude": ("Claude", "Writes and directs scripts, checks finished videos", "Paid, by use",
+    "claude": ("Claude, with a key", "Writes and directs scripts, checks finished videos", "Paid, by use",
                "Run `ant auth login`, or fill in ANTHROPIC_API_KEY in your keys file."),
-    "gemini": ("Gemini", "AI pictures and moving clips", "Paid, about ₹3 a picture",
+    "gemini": ("Gemini, with a key", "AI pictures and moving clips", "Paid, about ₹3 a picture",
                "Fill in GEMINI_API_KEY in your keys file, or sign in with Google (see the README)."),
-    "openai": ("OpenAI (ChatGPT)", "AI pictures", "Paid, by use",
+    "openai": ("OpenAI (ChatGPT), with a key", "AI pictures", "Paid, by use",
                "Fill in OPENAI_API_KEY in your keys file."),
 }
 _KEYS = [
@@ -84,7 +84,7 @@ def _director() -> list[dict[str, Any]]:
         return []
     from ..director.tools import tool_status
 
-    return director.crew_rows() + [
+    return director.signin_rows() + director.crew_rows() + [
         _row(f"tool:{name}", name, "director", MISSING if why else READY, "", fix=why or "")
         for name, why in tool_status().items()]
 

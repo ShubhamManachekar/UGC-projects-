@@ -5,6 +5,7 @@ All paths are resolved relative to the project root (the dir containing `config/
 from __future__ import annotations
 
 import os
+import sys
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -25,6 +26,17 @@ def project_root() -> Path:
 
 ROOT = project_root()
 load_dotenv(ROOT / ".env")
+
+
+def _own_programs_on_path() -> None:
+    """ffmpeg can sit next to this Python (`.venv\\Scripts`), which is only on the PATH of an
+    activated terminal and not when the app is opened with a double-click."""
+    here, path = str(Path(sys.executable).parent), os.environ.get("PATH", "")
+    if here not in path.split(os.pathsep):
+        os.environ["PATH"] = f"{path}{os.pathsep}{here}" if path else here
+
+
+_own_programs_on_path()
 
 
 def _load_yaml(rel: str) -> dict[str, Any]:

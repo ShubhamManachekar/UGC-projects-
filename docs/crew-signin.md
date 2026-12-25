@@ -38,7 +38,7 @@ run carries on without it and says so.
 
 ## Pictures on your sign-ins
 - **Gemini pictures (`antigravity_image`):** made by `agy` on your Google sign-in, no key. It is
-  the first choice for picture shots when `agy` is installed and the sign-in tools are switched on.
+  the first choice for picture shots when Gemini is connected.
   A test on the PC (agy 1.6.4) made a 756x1344 picture in about 1 minute 40 seconds and used about
   1% of the five-hour limit. Each picture runs in its own empty folder, waits up to
   `picture_timeout_sec` (300 s by default) and is upscaled to the video size (1080x1920, Lanczos).
@@ -57,12 +57,22 @@ run carries on without it and says so.
   Google sign-in for the API) and then to a free card.
 
 ## Switching it on
-1. Install and sign in to each tool on the PC: `claude` (then `/login`), `codex` (sign in with
-   ChatGPT), `agy` (Continue with Google). `agy login --status` should exit 0.
-2. In `config/providers.yaml` set `crew_signin.enabled: true` (or set `UGC_SIGNIN_CREW=1`).
+1. Open the app and press **Connect** next to Gemini, ChatGPT or Claude, under Tools or at the top
+   of the Pictures step. That starts the tool's own sign-in (`agy login`, `codex login`,
+   `claude auth login`), which opens your browser. If the tool isn't installed, the app shows the
+   one command that installs it.
+2. That's all. An account is used as soon as its tool says it's signed in (`agy login --status`,
+   `codex login status`, `claude auth status`). A tool that is signed in with an API key isn't
+   used, because that would send a bill.
 3. `ugc crew-status` shows how each member will run and what it uses up.
 4. `ugc plan-shots script.yaml --crew` lets the lead rewrite the plan and the workers fill in
    picture prompts and card words.
 
-It ships switched off because whether each tool can be scripted on the PC is still being tested.
-The tests use stand-in programs that answer the way each tool documents; no real run is claimed.
+## Switching it off
+Turn off **Use it** next to an account in the app. The choice is kept in `content/signins.json` and
+holds everywhere, the command line included, whatever the settings below say. To switch off all
+three, set `crew_signin.enabled: false` in `config/providers.yaml` or `UGC_SIGNIN_CREW=0`.
+
+The tests use stand-in programs that answer the way each tool documents. Pictures through `agy` and
+`codex` were made on the Windows PC by hand; Connect and the status checks have not been tried with
+the real tools on Windows yet.

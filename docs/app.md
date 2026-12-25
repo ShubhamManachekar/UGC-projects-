@@ -41,6 +41,8 @@ Making a video again never overwrites an earlier one. Deleting a video moves it 
 - Every request needs a cookie that is made anew at each start. Requests that name another host, or
   that come from another website, are refused.
 - The page loads nothing from the internet: fonts, icons and code come with the project.
+- **Connect** starts the tool's own sign-in (`agy login`, `codex login`, `claude auth login`) and asks
+  the tool whether it worked. The app never opens the tool's credentials and doesn't log what it says.
 - Key values are never sent to the page. They are removed from logs and error messages.
 - Prompts go through the same content policy as every other command.
 

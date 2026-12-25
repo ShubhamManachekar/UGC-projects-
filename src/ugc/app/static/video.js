@@ -1,5 +1,6 @@
 // One video, from idea to finished file: six steps over the same strip of shots.
 import { api, attempt, choices, clock, copy, dialog, field, fill, h, icon, rupees, select, toast, toggle } from "./ui.js";
+import { accountRow, accounts } from "./accounts.js";
 import { isReady, poll, state } from "./app.js";
 import { frame, lang, moveDemo } from "./frame.js";
 import { STEPS } from "./home.js";
@@ -7,7 +8,7 @@ import { logBox } from "./tools.js";
 
 let cur = null;                         // the open video: {view, step, shot, script, order, take, refs...}
 const typed = new Map();                 // words not yet turned into shots, kept while you look at other screens
-const picks = { provider: "local", clips: false };
+const picks = { provider: "", clips: false };      // no provider picked: your own account when one is connected
 
 export async function videoScreen(main, id, step) {
   await flush();
@@ -217,7 +218,7 @@ function action() {
     const mine = left.length - make.length;
     if (!left.length) return bar(v.style === "talking_head" ? "This look has no pictures." : "Every shot has what it needs.", next("Next: make the video", "preview"));
     if (!make.length) return bar(`${mine} shot${mine > 1 ? "s" : ""} still need${mine > 1 ? "" : "s"} your own file.`);
-    const options = drawn() ? {} : { ...picks };
+    const options = drawn() ? {} : maker();
     const button = h("button", { type: "button", class: "main", onclick: (e) => run("pictures", options, e.currentTarget) }, `Make ${make.length} picture${make.length > 1 ? "s" : ""}`);
     api(`videos/${v.id}/quote`, { method: "POST", body: { step: "pictures", options } }).then((q) => {
       if (q.paid) button.className = "money";
@@ -300,7 +301,7 @@ function scriptStart() {
   const signedIn = crew.some((s) => s.state === "ready");
   return [
     crew.length > 0 && h("section", { class: "block" }, h("h2", {}, "Have your crew write it"),
-      h("div", { class: "way" }, h("p", {}, signedIn ? "Runs on your own sign-ins on this PC. No bill, but it counts toward your plan's limits." : ["Claude, Gemini and ChatGPT can write on the sign-ins you already have, with no bill. It's switched off for now. ", h("a", { href: "#/tools" }, "See Tools")]),
+      h("div", { class: "way" }, h("p", {}, signedIn ? "Runs on your own accounts. No bill, but it counts toward your plan's limits." : ["Claude, Gemini and ChatGPT can write on the plans you already have, with no bill. ", h("a", { href: "#/tools" }, "Connect one in Tools")]),
         h("button", { type: "button", class: signedIn ? "main" : "", disabled: !signedIn, onclick: (e) => run("write_signin", {}, e.currentTarget) }, "Write it", h("span", { class: "price" }, "On your plan")))),
     h("section", { class: "block" }, h("h2", {}, "Write it yourself"),
       field("Your words, one paragraph for each shot", own, "Put on-screen words in [square brackets] at the start. A script that Claude gave you in a chat can be pasted here as it is."),
@@ -483,24 +484,39 @@ function motionFields(b, saveNow) {
 
 const waiting = () => cur.view.shots.filter((s) => s.waiting);
 
+/** Who makes the pictures: what you picked while it still works, else your own account, else this PC. */
+function maker() {
+  const works = { local: true, gemini: isReady("gemini"), openai: isReady("openai"), gemini_signin: isReady("signin:gemini"), chatgpt_signin: isReady("signin:chatgpt") };
+  const provider = works[picks.provider] ? picks.provider : ["gemini_signin", "chatgpt_signin", "local"].find((p) => works[p]);
+  return { provider, clips: picks.clips && provider === "gemini" };
+}
+
 function pictures() {
   if (!cur.script) return h("p", {}, "Write the script first.");
   const v = cur.view;
   if (v.style === "talking_head") return h("p", {}, "This look shows only you, so there are no pictures to make. You can still pick another look under Idea.");
-  const off = (id) => (isReady(id) ? "" : "Not signed in, see Tools");
-  if (picks.provider !== "local" && off(picks.provider)) picks.provider = "local";
+  const off = (id) => (isReady(id) ? "" : "Needs a key, see Tools");
+  const mine = (id) => (isReady(`signin:${id}`) ? "" : "Not connected, see above");
+  const { provider } = maker();
+  const own = accounts(["gemini", "chatgpt"]);
+  const missing = own.some((s) => s.state !== "ready");
   const last = v.jobs.find((j) => j.step === "pictures" && j.state === "done");
   const look = () => field("Light and look", select(state.boot.looks, v.settings.look, (id) => change("", { method: "PATCH", body: { settings: { look: id } } }).then((ok) => ok && render())), state.boot.looks.find((l) => l.id === v.settings.look)?.about);
   return [
+    own.length > 0 && h("details", { class: "block own", open: missing }, h("summary", {}, missing ? "Your accounts for pictures" : "Gemini and ChatGPT are connected"),
+      h("p", {}, "Pictures made here cost no extra money. They count toward your plan's limits."),
+      h("ul", { class: "tools accounts" }, own.map(accountRow))),
     drawn() ? h("section", { class: "block" }, h("p", {}, "Word cards and drawn scenes are made with the video, free. Only pictures from a service, or from you, are added here."),
       v.shots.some((s) => s.cost !== "free") && h("div", { class: "pair" }, look()))
       : h("section", { class: "block" },
         choices("Who makes them", "provider", [
           { id: "local", name: "This PC", cost: "said", about: "Word cards and drawn animations. Good enough for a first draft." },
-          { id: "gemini", name: "Gemini", cost: "paid", about: "AI pictures, about ₹3 each.", off: off("gemini") },
-          { id: "openai", name: "OpenAI", cost: "paid", about: "AI pictures, priced by OpenAI.", off: off("openai") }], picks.provider, (p) => { picks.provider = p; render(); }),
-        picks.provider !== "local" && h("div", { class: "pair" }, look(),
-          picks.provider === "gemini" && toggle("Make them move", "Gemini turns each picture into a short clip. This costs much more.", picks.clips, (on) => { picks.clips = on; drawDock(); }))),
+          { id: "gemini_signin", name: "Gemini", cost: "plan", about: "AI pictures on your Google account, about 2 minutes each.", off: mine("gemini") },
+          { id: "chatgpt_signin", name: "ChatGPT", cost: "plan", about: "AI pictures on your ChatGPT account, about 2 minutes each.", off: mine("chatgpt") },
+          { id: "gemini", name: "Gemini, with a key", cost: "paid", about: "AI pictures, about ₹3 each.", off: off("gemini") },
+          { id: "openai", name: "OpenAI, with a key", cost: "paid", about: "AI pictures, priced by OpenAI.", off: off("openai") }], provider, (p) => { picks.provider = p; render(); }),
+        provider !== "local" && h("div", { class: "pair" }, look(),
+          provider === "gemini" && toggle("Make them move", "Gemini turns each picture into a short clip. This costs much more.", picks.clips, (on) => { picks.clips = on; drawDock(); }))),
     last?.result?.problems?.length > 0 && h("div", { class: "aside" }, h("strong", {}, "Some pictures weren't made as planned."), h("ul", {}, last.result.problems.map((p) => h("li", {}, p)))),
     h("ul", { class: `pics${drawn() ? " story" : ""}` }, v.shots.map((s, i) => picture(s, i))),
   ];
@@ -515,7 +531,7 @@ function picture(s, i) {
     h("div", { class: "pic-text" }, h("strong", {}, `Shot ${i + 1}`), " ", h("span", { lang: lang(s.on_screen || s.vo) }, s.on_screen || s.vo)),
     h("div", { class: "row" },
       uploader("picture", pic ? "Use mine" : "Add mine", "image/*,video/*", { shot: i }),
-      pic && service && h("button", { type: "button", onclick: (e) => run("pictures", drawn() ? { only: [i] } : { ...picks, only: [i] }, e.currentTarget) }, "Remake"),
+      pic && service && h("button", { type: "button", onclick: (e) => run("pictures", drawn() ? { only: [i] } : { ...maker(), only: [i] }, e.currentTarget) }, "Remake"),
       pic && h("button", { type: "button", class: "icon-button", title: "Take it off this shot", "aria-label": `Take the picture off shot ${i + 1}`, onclick: async () => { if (await change(`/files/picture?shot=${i}`, { method: "DELETE" })) render(); } }, icon("bin"))));
 }
 
