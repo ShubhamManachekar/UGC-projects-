@@ -224,6 +224,24 @@ def test_hindi_survives_and_a_stuck_tool_is_stopped_with_what_it_started(tools):
     assert antigravity_ready() == "Google Antigravity isn't signed in"
 
 
+def test_stopping_a_job_stops_the_tool_it_is_waiting_for(tools, tmp_path):
+    from ugc.utils import kill_tree
+
+    tools("codex")
+    (tools.folder / "codex.py").write_text(
+        f"import os, pathlib, time\npathlib.Path(r'{tmp_path / 'pid'}').write_text(str(os.getpid()))\n"
+        f"time.sleep(4)\npathlib.Path(r'{tmp_path / 'still_here'}').write_text('x')\n")
+    job = subprocess.Popen([sys.executable, "-c", "import sys; from ugc.director import signin; signin.run([sys.argv[1]])",
+                            signin.find("codex")], start_new_session=sys.platform != "win32")
+    end = time.monotonic() + 15
+    while not (tmp_path / "pid").exists() and time.monotonic() < end:
+        time.sleep(0.05)
+    kill_tree(job)
+    job.wait(10)
+    time.sleep(4.5)
+    assert (tmp_path / "pid").exists() and not (tmp_path / "still_here").exists()
+
+
 def test_programs_next_to_python_are_on_the_path(monkeypatch):
     monkeypatch.setenv("PATH", "somewhere")
     config._own_programs_on_path()
@@ -256,6 +274,19 @@ def test_your_plan_never_adds_a_bill(tmp_path, monkeypatch):
     monkeypatch.setattr(broll, "omni_clip", lambda *_a, **_k: pytest.fail("a moving clip is billed"))
     broll.fill_broll(script(), tmp_path, provider="chatgpt_signin", clips=True)
     assert made == ["chatgpt_signin"] * 2
+
+
+def test_the_off_switch_holds_for_plain_commands_too(tools, tmp_path, monkeypatch):
+    from ugc.director import signin_pictures
+    from ugc.visuals.images import generate_image
+
+    tools("agy")
+    (tools.folder / "agy.in").write_text("x")
+    monkeypatch.setattr(signin_pictures, "antigravity_picture", lambda _p, out, **_k: out)
+    assert generate_image("a cup", tmp_path / "a.png", provider="gemini_signin")[1] == "gemini_signin"
+    signin.switch("gemini", False)
+    with pytest.raises(RuntimeError, match="switched Gemini off"):
+        generate_image("a cup", tmp_path / "a.png", provider="gemini_signin")
 
 
 def test_a_used_up_plan_is_said_once_and_the_job_moves_on():

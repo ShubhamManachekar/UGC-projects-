@@ -120,23 +120,36 @@ def clean_env(*drop: str) -> dict[str, str]:
     return {k: v for k, v in os.environ.items() if k not in drop}
 
 
+def _stop(proc: subprocess.Popen) -> None:
+    if sys.platform == "win32":
+        kill_tree(proc)
+    else:
+        proc.terminate()                          # codex's wrapper passes this on to the real program
+        try:
+            proc.wait(3)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+    try:
+        proc.communicate(timeout=5)
+    except subprocess.TimeoutExpired:             # something it started still holds the output open
+        pass
+
+
 def run(cmd: list[str], *, input: str | None = None, timeout: float | None = None,
         **kw: Any) -> subprocess.CompletedProcess:
     """`subprocess.run` for these tools: always UTF-8, no waiting for typing, and on a timeout
-    everything the tool started is stopped too. On Windows the plain version stops only the
-    `.cmd` wrapper and then waits for the real program for ever."""
+    the real program is stopped too. On Windows the plain version stops only the `.cmd` wrapper
+    and then waits for the real program for ever. The tool stays in this process's group, so
+    stopping a job in the app stops it as well."""
     for name in ("capture_output", "text", "check"):
         kw.pop(name, None)
-    if sys.platform != "win32":
-        kw["start_new_session"] = True
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE if input is not None else subprocess.DEVNULL,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                             encoding="utf-8", errors="replace", **kw)
     try:
         out, err = proc.communicate(input, timeout=timeout)
     except BaseException:
-        kill_tree(proc)
-        proc.communicate()
+        _stop(proc)
         raise
     return subprocess.CompletedProcess(cmd, proc.returncode, out, err)
 

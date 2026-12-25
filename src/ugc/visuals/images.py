@@ -62,9 +62,12 @@ def generate_image(prompt: str, out: Path, *, provider: str = "auto", aspect: st
     if used == "gemini":
         return gemini_image(full, out, model=cfg["gemini_image_model"], aspect=aspect), used
     if used in ON_YOUR_PLAN:
-        from ..director.signin_pictures import antigravity_picture, codex_picture
+        from ..director import signin_pictures as own
 
-        make = antigravity_picture if used == "gemini_signin" else codex_picture
+        make, ready = ((own.antigravity_picture, own.antigravity_ready) if used == "gemini_signin"
+                       else (own.codex_picture, own.codex_ready))
+        if why := ready():                        # switched off, signed out, or on a key that sends a bill
+            raise RuntimeError(why)
         width, height = (1280, 720) if aspect == "16:9" else (1080, 1920)
         return make(full, out, width=width, height=height), used
     if used == "openai":
