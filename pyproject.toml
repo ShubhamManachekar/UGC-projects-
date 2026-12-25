@@ -26,6 +26,8 @@ dependencies = [
 [project.optional-dependencies]
 # Local transcription for burned-in captions (CPU works, GPU faster).
 captions = ["faster-whisper>=1.0"]
+# Google sign-in (OAuth via Application Default Credentials) instead of GEMINI_API_KEY.
+google = ["google-auth>=2.0"]
 dev = ["pytest>=8.0", "ruff>=0.4"]
 
 [project.scripts]

@@ -1,6 +1,8 @@
 """Command-line interface for the UGC automation pipeline."""
 from __future__ import annotations
 
+from pathlib import Path
+
 import typer
 from rich.console import Console
 from rich.table import Table
@@ -45,12 +47,18 @@ def doctor() -> None:
     keys = [
         "ANTHROPIC_API_KEY", "REPLICATE_API_TOKEN", "FAL_KEY", "GEMINI_API_KEY",
         "HEYGEN_API_KEY", "ELEVENLABS_API_KEY", "YOUTUBE_API_KEY",
-        "IG_ACCESS_TOKEN", "IG_BUSINESS_ACCOUNT_ID",
+        "IG_ACCESS_TOKEN", "IG_BUSINESS_ACCOUNT_ID", "OPENAI_API_KEY",
     ]
     table = Table("env var", "present")
     for k in keys:
         table.add_row(k, "[green]yes[/green]" if config.env(k) else "[red]no[/red]")
     console.print(table)
+    from .auth import status
+
+    signin = Table("service", "signed in with")
+    for name, how in status().items():
+        signin.add_row(name, how)
+    console.print(signin)
 
 
 @app.command()
@@ -113,6 +121,227 @@ def publish(item_id: str) -> None:
         raise typer.BadParameter(f"No item {item_id}")
     item = pipeline.stage_publish(item)
     console.print(f"[green]Published[/green] {item.id} -> {item.published_ref}")
+
+
+# ── Creative direction + editor ──────────────────────────────────────────────
+
+
+@app.command("analyze-reel")
+def analyze_reel_cmd(
+    video: str,
+    transcribe: bool = typer.Option(False, help="Transcribe with faster-whisper for hook + pace."),
+    out: str | None = typer.Option(None, help="Folder for breakdown.json and keyframes."),
+) -> None:
+    """Break down a reference reel (shots, pacing, dead air, loudness, hook). Free, local."""
+    from .direction.breakdown import analyze_reel
+
+    bd = analyze_reel(video, out_dir=out, transcribe=transcribe)
+    console.print(bd.style_notes(), markup=False)
+    console.print(f"Loudness: {bd.loudness_lufs} LUFS · keyframes: {len(bd.keyframes)}")
+
+
+@app.command()
+def direct(
+    channel: str,
+    brief: str = typer.Option("", help="What the video is about, in your words."),
+    outline: str | None = typer.Option(None, help="Hand-written YAML/JSON outline (no API call)."),
+    style_ref: str | None = typer.Option(None, help="breakdown.json from analyze-reel to match."),
+    template: str = typer.Option("split_listicle", help="split_listicle | talking_head"),
+    premium: bool = typer.Option(False, help="Use the premium script model."),
+    out: str | None = typer.Option(None, help="Where to save the directed script JSON."),
+) -> None:
+    """Write and direct a script (beats, on-screen text, shots), then review it."""
+    from .direction.models import ReelBreakdown, Template
+    from .direction.review import review_script
+    from .direction.writer import direct_script, load_outline, save_script
+
+    ch = config.channel(channel)
+    if outline:
+        script = load_outline(outline)
+        policy = load_policy(ch["policy_profile"])
+        from .safety import check_generation_prompt
+
+        check_generation_prompt(script.all_text(), policy)
+        review = review_script(script, max_duration_sec=int(ch.get("max_duration_sec", 60)))
+    else:
+        from .trends import pick_top
+
+        ref = (ReelBreakdown.model_validate_json(Path(style_ref).read_text(encoding="utf-8"))
+               if style_ref else None)
+        trend = None if brief else pick_top(ch.get("niche", ""))
+        script, review = direct_script(
+            channel_cfg=ch, persona_cfg=config.persona(ch["persona"]),
+            policy=load_policy(ch["policy_profile"]), trend=trend, brief=brief,
+            template=Template(template), style_ref=ref, premium=premium,
+        )
+    path = save_script(script, out or config.workspace() / f"directed_{store.new_id()}.json")
+    console.print(review.summary(), markup=False)
+    console.print(f"[green]Saved[/green] {path}")
+
+
+@app.command("review-script")
+def review_script_cmd(path: str, max_sec: int = 60) -> None:
+    """Score a directed script for hook, pacing, structure and CTA. Free, local."""
+    from .direction.review import review_script
+    from .direction.writer import load_outline
+
+    console.print(review_script(load_outline(path), max_duration_sec=max_sec).summary(), markup=False)
+
+
+@app.command()
+def edit(
+    footage: str,
+    script: str = typer.Option(..., help="Directed script (.json/.yaml)."),
+    out: str | None = typer.Option(None, help="Output folder (default: content/edit_<id>)."),
+    template: str | None = typer.Option(None, help="Override the script's template."),
+    grade: str = typer.Option("none", help="none | warm | golden_hour | cool | punchy | cinematic"),
+    lut: str | None = typer.Option(None, help="A .cube LUT applied after the grade."),
+    music: str | None = typer.Option(None, help="Background music, ducked under the voice."),
+    cut_silence: bool = typer.Option(True, help="Remove pauses (jump cuts)."),
+    transcribe: bool | None = typer.Option(None, help="Force (or disable) faster-whisper captions."),
+    openfilm: bool = typer.Option(True, help="Also write an OpenFilm project to edit by hand."),
+    font: str | None = typer.Option(None, help="Bold .ttf/.otf for titles and captions."),
+    sound: bool = typer.Option(False, help="Add whoosh/pop/ding effects on the beats (free)."),
+    broll: bool = typer.Option(False, help="Generate b-roll pictures first (ugc visuals)."),
+) -> None:
+    """Edit raw talking footage into a finished 1080x1920 video from a directed script."""
+    from .direction.models import Template
+    from .direction.writer import load_outline
+    from .editor import Style
+    from .editor import edit as run_edit
+
+    ds = load_outline(script)
+    style = Style(template=Template(template) if template else ds.template, grade=grade, lut=lut,
+                  music=music, font=font, sound_design=sound)
+    dest = out or str(config.workspace() / f"edit_{store.new_id()}")
+    if broll:
+        from .visuals.broll import fill_broll
+
+        made = fill_broll(ds, Path(dest) / "broll")
+        ds = made.script
+        for b, _path, used in made.made:
+            console.print(f"b-roll beat {b}: {used}", markup=False)
+    res = run_edit(footage, ds, dest, style=style, cut_silence=cut_silence, transcribe=transcribe,
+                   openfilm=openfilm)
+    for note in res.notes:
+        console.print(note, style="yellow", markup=False)
+    console.print(f"[green]Done[/green] {res.duration:.1f}s · captions: {res.captions_source}")
+    if res.video:
+        console.print(f"Video: {res.video}")
+    if res.openfilm_dir:
+        console.print(f"OpenFilm project: {res.openfilm_dir}  (npx -y openfilm@latest open <folder>)")
+
+
+@app.command()
+def visuals(
+    script: str,
+    out: str | None = typer.Option(None, help="Folder for the pictures (default: next to the script)."),
+    provider: str = typer.Option("auto", help="auto | gemini | openai | local (free)."),
+    clips: bool = typer.Option(False, help="Also animate each picture with Gemini Omni Flash (paid)."),
+    channel: str | None = typer.Option(None, help="Channel whose safety policy to apply."),
+) -> None:
+    """Make b-roll pictures for a directed script and save a copy that points at them."""
+    from .direction.writer import load_outline, save_script
+    from .visuals.broll import fill_broll
+
+    ds = load_outline(script)
+    policy = load_policy(config.channel(channel)["policy_profile"]) if channel else None
+    dest = Path(out) if out else Path(script).with_suffix("").parent / (Path(script).stem + "_broll")
+    res = fill_broll(ds, dest, policy=policy, provider=provider, clips=clips)
+    for b, path, used in res.made:
+        console.print(f"beat {b}: {used} -> {path}", markup=False)
+    for note in res.skipped:
+        console.print(note, style="yellow", markup=False)
+    saved = save_script(res.script, dest / "directed_script.json")
+    console.print(f"[green]Saved[/green] {saved}")
+
+
+@app.command()
+def crew(
+    channel: str,
+    brief: str = typer.Option(..., help="What the video is about, in your words."),
+    footage: str | None = typer.Option(None, help="Raw talking footage; without it the run stops at the script."),
+    style_ref: str | None = typer.Option(None, help="breakdown.json from analyze-reel to match."),
+    template: str | None = typer.Option(None, help="split_listicle | talking_head"),
+    grade: str = typer.Option("none", help="Colour grade for the first render."),
+    music: str | None = typer.Option(None, help="Background music, ducked under the voice."),
+    out: str | None = typer.Option(None, help="Output folder."),
+) -> None:
+    """Opus director + Sonnet crew: plan, write, blind-review, edit, inspect. Prints the cost."""
+    from .direction.models import ReelBreakdown
+    from .studio import produce
+
+    ref = (ReelBreakdown.model_validate_json(Path(style_ref).read_text(encoding="utf-8"))
+           if style_ref else None)
+    dest = out or str(config.workspace() / f"crew_{store.new_id()}")
+    report = produce(channel=channel, brief=brief, footage=footage, out_dir=dest, style_ref=ref,
+                     template=template, grade=grade, music=music)
+    console.print(f"Script approved: {report['script_approved']} after {len(report['rounds'])} round(s)",
+                  markup=False)
+    if "ship" in report:
+        console.print(f"Director verdict: {'ship' if report['ship'] else 'needs fixes'} "
+                      f"({report['frames_ok']}/{report['frames_checked']} frames clean)", markup=False)
+        for fix in report["verdict"].get("fixes", []):
+            console.print(f"  fix: {fix}", style="yellow", markup=False)
+    console.print(f"Cost of this run: ${report['usage']['cost_usd']:.2f}", markup=False)
+    console.print(f"[green]Report[/green] {dest}/crew_report.json")
+
+
+@app.command("lyric-video")
+def lyric_video(
+    audio: str,
+    lyrics: str = typer.Option(..., help="Lyrics file: plain lines (one word per beat) or LRC [mm:ss.xx]."),
+    license: str = typer.Option(..., help="own | cc0 | public-domain | cc-by | cc-by-sa (nothing else)."),
+    credit: str = typer.Option("", help="Credit line; required for CC BY / BY-SA music."),
+    title: str = typer.Option("", help="Title card shown before the first word."),
+    palette: str = typer.Option("neon", help="neon | rose | mono"),
+    bpm: float | None = typer.Option(None, help="Tempo if you know it; found from the track otherwise."),
+    start: float = typer.Option(0.0, help="Start this many seconds into the track."),
+    duration: float | None = typer.Option(None, help="Length in seconds (default: to the end)."),
+    out: str | None = typer.Option(None, help="Output .mp4 path."),
+) -> None:
+    """Kinetic lyric music video: words land on the beat over a moving grid. Free, local."""
+    from .editor.lyric_video import render_lyric_video
+
+    dest = out or str(config.workspace() / f"lyric_{store.new_id()}.mp4")
+    res = render_lyric_video(audio, Path(lyrics).read_text(encoding="utf-8"), dest, license=license,
+                             credit=credit, title=title, palette=palette, bpm=bpm, start=start,
+                             duration=duration)
+    for note in res.notes:
+        console.print(note, markup=False)
+    if res.quality is not None:
+        for r in res.quality.failed:
+            console.print(f"{r.id} {r.title}: {r.detail}", style="yellow", markup=False)
+    if res.credit:
+        console.print(f"Put this in the caption too: Music: {res.credit}", style="yellow", markup=False)
+    console.print(f"[green]Video[/green] {res.video}")
+
+
+@app.command("validate-script")
+def validate_script_cmd(path: str, max_sec: int = 90, brief: str = "") -> None:
+    """Gate a directed script before generating anything: length, visual = proof, AI-visual
+    budget, unsourced numbers and machine-sounding lines. Free, local."""
+    from .direction.validate import validate_script
+    from .direction.writer import load_outline
+
+    problems = validate_script(load_outline(path), max_total_sec=max_sec, brief=brief)
+    for p in problems:
+        where = f"beat {p.beat + 1}: " if p.beat is not None else ""
+        console.print(f"[{p.level}] {where}{p.message}", markup=False)
+    errors = sum(p.level == "error" for p in problems)
+    console.print("[green]Valid[/green]" if not errors else f"[red]{errors} error(s)[/red]")
+    raise typer.Exit(1 if errors else 0)
+
+
+@app.command("quality-rules")
+def quality_rules() -> None:
+    """The house quality rules the director, reviewers and inspectors check against."""
+    from .quality import RULES
+
+    table = Table("id", "rule", "checked by", "passes when")
+    for r in RULES:
+        table.add_row(r.id, r.title, "code" if r.kind == "measured" else "model review", r.check)
+    console.print(table)
 
 
 if __name__ == "__main__":

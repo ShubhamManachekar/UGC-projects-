@@ -44,6 +44,111 @@ ugc approve <id> --publish       # approve + publish
 Each stage runs only when its key is set; a missing key raises a clear error (no fake output).
 See `config/providers.yaml` to swap providers (e.g. `image: nano_banana`, `motion: seedance`).
 
+## Creative director + video editor (free, local)
+Ideas taken from three reference reels: split-screen listicles with a `01/05` counter and
+word-highlighted captions, "break down a reel you love" before writing, and a director that
+chains specialist steps (script → shots → edit). Everything below runs on your machine with
+ffmpeg; only `ugc direct --brief` calls Claude (your existing `ANTHROPIC_API_KEY`).
+
+```bash
+ugc analyze-reel ref.mp4 --transcribe        # shots, cuts/min, dead air, LUFS, hook, keyframes
+ugc direct instagram --brief "3 free tools that replace paid video apps" \
+    --style-ref ref_breakdown/breakdown.json  # beats + shots + on-screen text, self-reviewed
+ugc direct instagram --outline examples/free_tools_listicle.yaml   # hand-written, no API call
+ugc review-script examples/free_tools_listicle.yaml                # hook / pacing / CTA score
+ugc edit raw.mp4 --script examples/free_tools_listicle.yaml --grade golden_hour --music bed.mp3
+```
+
+`ugc edit` turns raw talking footage into a 1080×1920 video:
+- **Jump cuts:** pauses removed (silencedetect), with padding so words aren't clipped.
+- **Templates:** `split_listicle` (top panel: counter, progress squares, headline, label, b-roll
+  image/video per beat; speaker below) or `talking_head` (boxed titles over full-frame speaker).
+- **Pattern interrupts:** framing alternates with a punch-in on every beat.
+- **Captions:** 3 words at a time with the spoken word highlighted. Timed by faster-whisper
+  (`pip install -e '.[captions]'`), or from the script when it isn't installed.
+- **Look and sound:** grade presets `warm | golden_hour | cool | punchy | cinematic` or any
+  `.cube` LUT (speaker only); music ducked under the voice; per-beat sfx files; loudness -14 LUFS.
+- **OpenFilm project:** `<out>/openfilm/` holds `film.html` (OpenFilm Protocol 0.1), the panel as
+  a page and a word-timed caption track. Jump cuts stay editable as `#t=in,out` clips. Open it in
+  OpenFilm Studio (MIT, needs Node 22+ and ffmpeg) to change anything by hand or with a coding
+  agent, then render there:
+  `npx -y openfilm@latest open <out>/openfilm`
+
+Director mode in the pipeline: set `script.director: true` in `config/providers.yaml` and
+`ugc run` saves a reviewed `directed_script.json` next to each item.
+
+Use reference reels you have the right to study; the breakdown measures structure, it doesn't
+copy anyone's footage or words. What each of the ten reference reels taught, and where it landed
+in the code: [docs/reel-insights.md](docs/reel-insights.md).
+
+## Crew: Opus director, Sonnet workers, blind reviews and inspectors
+```bash
+ugc crew instagram --brief "3 quick fixes that keep people watching your reels" \
+    --footage raw.mp4 --style-ref ref_breakdown/breakdown.json --music bed.mp3
+```
+1. **Hook and flow planner** (Sonnet): three hooks with different formulas, a beat plan, the open question.
+2. **Director's brief** (Opus): picks and sharpens the hook, fixes the flow and length, notes for the writer.
+3. **Script writer** (Sonnet), then the free **rule review** and **blind reviewers** (Sonnet, 2-3
+   lenses: muted scroller, senior editor, skeptical creator). Reviewers see only the script, never
+   the brief or the director's notes, and score hook, clarity, pacing, retention, CTA and loops.
+4. **Director decision** (Opus): approve, or send back up to 2 times with concrete notes.
+5. **Edit** (free, local), then **measured checks** (size, black/frozen frames, LUFS, true peak,
+   clipping, dead air), the **visuals inspector** (contact sheet), one **frame inspector** per
+   beat, and the **director's verdict**. One automatic re-render if the director asks for a
+   different grade, music volume or template.
+
+Everything lands in `crew_report.json`, including tokens per model and the run's cost. Rough
+cost per video at list prices: **about $0.40-0.80** (≈ ₹35-70) with one script revision and one
+inspection; a run prints the exact figure. Models, effort and reviewer count are in
+`config/providers.yaml -> crew`. Claude Opus 5.6 needs 30-day data retention on your
+Anthropic org; under zero data retention set `director_model: claude-opus-5-5`.
+
+## Pictures, clips and sound
+- `ugc visuals script.json` (or `ugc edit --broll`) makes one b-roll picture per list beat.
+  Provider `auto`: Gemini if signed in, else OpenAI, else a free designed card drawn by ffmpeg.
+  Gemini images (`gemini-nano-banana-2.1`) ≈ $0.034 per 1K image; OpenAI GPT Image is token priced.
+  Neither has a free tier.
+- `ugc visuals --clips` animates each picture with **Gemini Omni Flash** (`gemini-omni-1.1-flash`,
+  ≈ $0.10/s at 720p). Google retired the Veo 3.1 previews on Oct 22, 2026. OpenAI shut down its
+  Sora video API on Sep 24, 2026, so there is no OpenAI clip option.
+- `ugc edit --sound` adds whoosh, pop, ding, impact or tick, synthesized by ffmpeg (free, no
+  licences), on each beat's start; a beat's `sfx` can name a sound, a file, or `none`.
+- Text and the counter stay below the top 200px, where Instagram and TikTok draw their own bar.
+
+## Lyric music videos
+```bash
+ugc lyric-video my_track.mp3 --lyrics examples/lyrics_on_the_beat.txt --license own --title "On the beat"
+ugc lyric-video cc_track.mp3 --lyrics song.lrc --license cc-by --credit "Song by Artist, CC BY 4.0, link"
+```
+Beats are found in the track (or pass `--bpm`); each word pops in on a beat over a moving grid that
+pulses with the music, and each lyric line gets its own colour. Lyrics are plain lines or LRC
+(`[mm:ss.xx] words`). Hindi and other Indian scripts get a font that can draw them. Only music you own,
+CC0, public domain or CC BY / BY-SA (with a credit) is accepted; anything else is refused.
+
+## Script gate and post files
+`ugc validate-script script.json --brief "..."` checks a directed script before anything is made:
+90-second cap, beat lengths, every visual (`screen`, `slide`, `photo`, `clip`) names the `claim` it
+proves and the `visual_proof` the viewer sees, AI pictures and clips stay rare, on-screen numbers
+must appear in the brief, and lines that sound machine-written are flagged. `ugc edit` writes
+`caption.txt`, `hashtags.txt` and `first_comment.txt` next to the video, and in the talking-head
+layout puts captions in the calmest band of the frame (or leaves them off if every band is busy).
+
+## Quality rules
+`docs/quality-rules.md` (also `ugc quality-rules`) lists 30 house rules. The writer, director, blind
+reviewers and inspectors get them in their prompts; code measures the measurable ones (hook length,
+scene pace, cuts on the beat, sound on cuts, palette and contrast, safe zones, caption size, picture,
+loudness, music licence) on every `ugc edit`, `ugc crew` and `ugc lyric-video` run and prints the score.
+
+## Signing in to each provider
+| Service | API key | Sign-in (OAuth) |
+|---|---|---|
+| Claude | `ANTHROPIC_API_KEY` | `ant auth login` (Claude Console). Claude.ai subscription logins are not allowed for third-party apps. |
+| Gemini | `GEMINI_API_KEY` | Google OAuth via Application Default Credentials (`pip install -e '.[google]'`, then `gcloud auth application-default login --client-id-file=client_secret.json --scopes=...`, see `.env.example`). |
+| OpenAI | `OPENAI_API_KEY` | None for the API. "Sign in with ChatGPT" covers Codex only. |
+
+`ugc doctor` shows which one each service is using. Keys go in `.env`, tokens stay in each
+tool's own store; nothing is written to the repo.
+
 ## Costs (≈ ₹85/US$1, indicative)
 Script <₹1 · FLUX image ₹0.25–3.4 · LoRA train ~₹130 one-time · ElevenLabs ~₹1,870/mo ·
 HeyGen ~₹85/min · Kling 5s ₹30–77. Recommended managed stack ≈ **₹3,800–7,650/month** at ~30
@@ -51,5 +156,5 @@ videos across the three channels. Providers bill in USD (forex/GST apply).
 
 ## Tests
 ```bash
-pytest      # config, SFW floor, and store/state — no paid APIs hit
+pytest      # config, SFW floor, store, director, editor (real ffmpeg renders) — no paid APIs hit
 ```

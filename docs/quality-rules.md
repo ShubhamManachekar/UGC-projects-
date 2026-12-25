@@ -1,0 +1,38 @@
+# Quality rules
+
+Generated from `src/ugc/quality.py`; edit the rules there. The writer, director, blind reviewers and inspectors all get this list. Measured rules are checked in code on every `ugc crew` run and lyric video; judged rules are scored by the model reviewers and inspectors.
+
+| Id | Rule | How it is checked | Passes when |
+|---|---|---|---|
+| Q1 | Hook lands fast | measured (script) | The hook is 12 spoken words or fewer and is said within 3.5 seconds. |
+| Q2 | On-screen text is short | measured (script) | Every headline or card has 6 words or fewer. |
+| Q3 | One call to action, at the end | measured (script) | There is exactly one CTA beat and it is the last beat. |
+| Q4 | An open question pulls to the end | judged (script) | The first 3 seconds open a question or promise that is only paid off near the end. |
+| Q5 | Scenes change fast | measured (timeline) | Scenes average 4 seconds or less and none holds longer than 6 seconds. |
+| Q6 | Cuts land on the beat | measured (timeline) | When the music has a beat, at least 80% of cuts are within 50 ms of a beat. |
+| Q7 | Every cut has a sound | measured (timeline) | At least 70% of scene changes carry a sound effect (whoosh, pop, hit, tick). |
+| Q8 | One locked palette | measured (style) | No more than 3 accent colours besides the background and text colours. |
+| Q9 | Text is readable | measured (style) | Each text colour has a contrast ratio of at least 4.5:1 against its background. |
+| Q10 | Text stays in the safe zone | measured (style) | No key text in the top 200px or bottom 350px of a 1080x1920 frame. |
+| Q11 | Captions are bite-sized | measured (timeline) | Captions show 3 words or fewer at a time, with the spoken word highlighted. |
+| Q12 | Two type styles at most | judged (style) | One bold headline face and one small accent style (for example italic serif); no third. |
+| Q13 | Everything moves with easing | judged (style) | Elements enter with eased motion (overshoot or ease-out); nothing pops in linearly or sits dead. |
+| Q14 | Each frame has one focal point | judged (render) | In every frame the eye goes to one thing first; nothing overlaps or is cut off. |
+| Q15 | Clean picture | measured (render) | 1080x1920 at 30 fps or more, no black frames over 0.2 s, no frozen picture over 1 s. |
+| Q16 | Loudness for phones | measured (render) | Integrated loudness -14 LUFS within 1.5 LU, true peak at or below -1 dBTP. |
+| Q17 | Music we may use | measured (rights) | Music is your own, CC0, public domain or CC BY / BY-SA with a credit line; nothing else. |
+| Q18 | No real person's likeness | judged (rights) | No real person's face, voice or name stands in as a character unless they gave permission. |
+| Q19 | Loops cleanly | judged (render) | When a reel is meant to replay, its last moment leads straight back into its first. |
+| Q20 | Words in the audience's own language and script | judged (script) | Lyrics and on-screen text use the song's or viewer's own language and script (for example Devanagari for Hindi), spelled correctly. |
+| Q21 | Frame 0 is already moving | measured (render) | The first frame is not black or empty and the picture has changed by 0.5 seconds. |
+| Q22 | First word within half a second | measured (timeline) | The first spoken word starts within 0.5 seconds; no silent lead-in. |
+| Q23 | Every visual proves a claim | measured (script) | Each beat with a screen, slide, photo or clip names the claim it proves and what the viewer sees. |
+| Q24 | AI visuals are rare | measured (script) | At most one AI picture or clip per five beats; face, screen and slide come first. |
+| Q25 | Sounds like a person | measured (script) | Spoken lines and the caption have no stock AI phrases, staged openers, not-X-but-Y lines or dash chains. |
+| Q26 | No made-up numbers | judged (script) | Every number on screen comes from the brief or a named source; otherwise it is cut. |
+| Q27 | Fills the vertical frame | measured (render) | Picture fills 1080x1920 with no letterbox bars; a 16:9 piece is re-composed, not boxed. |
+| Q28 | Small details move too | judged (render) | Secondary motion sells it: debris, falling letters, pieces settling after the main move. |
+| Q29 | Delivered as asked | measured (render) | The file plays, has a picture, is 1080x1920 and is within half a second of the length asked. |
+| Q30 | A look of its own | judged (style) | The director names the look before building; centred white type on a dark gradient is the default every tool makes, so a reel that looks like it gets a redesign. |
+
+Where they come from: the split listicle (counter, short cards), the story-loop reel (open question), the lyric video (cuts on the beat, moving camera), the Reels Factory edit (one palette, a sound on every cut, 2-second scenes, eased motion, type pairing), the voxel lyric reel (one continuous shot, a seamless loop, lyrics in Devanagari), Ootto's hook checklist (frame 0 moving, first word fast, no made-up numbers, sounds human), the code-built 3D reel (secondary motion, native vertical), the awesome-claude-video-skills bake-off (delivery checks, a look of its own), reels-factory's script gate (visual = proof, AI visuals rare) and Instagram's own interface (safe zones). See docs/reel-insights.md.
