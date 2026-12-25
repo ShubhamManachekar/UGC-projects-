@@ -181,7 +181,7 @@ def frames(job):
         scene.sc.render.resolution_percentage = 25
         started = time.time()
         scene.show(todo[0] / job["fps"] + .01)
-        st.render(os.path.join(job["out"], "warm_up.png"))
+        render(os.path.join(job["out"], "warm_up.png"), scene.sc)
         say(warm_up=round(time.time() - started, 3))
         scene.sc.render.resolution_percentage = 100
     say(building=False, todo=len(todo), of=len(job["frames"]))

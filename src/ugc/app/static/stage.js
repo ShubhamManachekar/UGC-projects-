@@ -57,9 +57,9 @@ const cap = (text) => (text ? text[0].toUpperCase() + text.slice(1) : "");
 export function guideFields(s, i, o, set) {
   const { scene, on, ready } = s.stage;
   const who = o.characters.find((c) => c.id === (scene.character || o.mascot))?.name.split(",")[0];
-  const none = { id: "", name: "Nobody" };
+  const none = { id: "none", name: "Nobody" };
   return h("section", { class: "stage", "aria-label": "Mascot over the picture" },
-    field(`${who} in front of the picture`, select([none, ...o.places], on ? scene.place : "", (guide) => set({ guide })), ready ? "Stands on top of the picture, moving. Quick to make." : `Needs ${who}'s pictures or Blender, see Tools.`),
+    field(`${who} in front of the picture`, select([none, ...o.places], on ? scene.place : "none", (guide) => set({ guide })), ready ? "Stands on top of the picture, moving. Quick to make." : `Needs ${who}'s pictures or Blender, see Tools.`),
     on && acting(scene, { ...o, characters: o.characters.filter((c) => c.id !== "none") }, set), on && lighting({ ...scene, set: "" }, o, set));
 }
 

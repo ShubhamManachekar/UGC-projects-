@@ -371,7 +371,8 @@ def stage(video: videos.Video, options: dict) -> dict:
 
 
 def _stage_quality(video: videos.Video) -> None:
-    config.providers().setdefault("stage3d", {})["quality"] = video.settings.stage_quality      # this process only
+    if video.settings.stage_quality != "auto":            # else what config/providers.yaml says, as on the page
+        config.providers().setdefault("stage3d", {})["quality"] = video.settings.stage_quality      # this process only
 
 
 def _further(text: str) -> None:

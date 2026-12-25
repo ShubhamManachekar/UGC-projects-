@@ -7,6 +7,7 @@ scene, so a picture never shows next to choices it wasn't made from.
 """
 from __future__ import annotations
 
+import hashlib
 import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -34,7 +35,7 @@ def allowed() -> dict[str, tuple[str, ...]]:
     emotions, lights = tuple(catalog.emotions()), tuple(catalog.LIGHTS)
     return {"set": tuple(catalog.sets()), "character": (NONE, *catalog.CHARACTERS), "emotion": emotions,
             "emotion_to": (NONE, *emotions), "light": lights, "light_to": (NONE, *lights), "framing": FRAMINGS,
-            "guide": PLACES}
+            "guide": (NONE, *PLACES)}
 
 
 def apply(shot: PlannedShot, beat: Beat, pick: dict[str, str]) -> None:
@@ -47,13 +48,16 @@ def apply(shot: PlannedShot, beat: Beat, pick: dict[str, str]) -> None:
         shot.technique, shot.technique_note = stage_pick.technique(shot.camera)
         return
     overlay = next((x for x in shot.layers if x.tool == "mascot"), None)
-    if pick.get("guide") and base.tool in CAN_HAVE_GUIDE:
+    if overlay and pick.get("guide") == NONE:                  # the director put it there, you said nobody
+        shot.layers = [x for x in shot.layers if x is not overlay]
+    elif (overlay or pick.get("guide", NONE) != NONE) and base.tool in CAN_HAVE_GUIDE:
         scene = _changed((overlay and overlay.stage) or stage_pick.build(beat, shot.index), pick)
         shot.layers = [x for x in shot.layers if x is not overlay] + [stage_pick.mascot_layer(scene)]
 
 
 def _changed(scene: StageScene, pick: dict[str, str]) -> StageScene:
     new: dict[str, Any] = {FIELDS[k]: "" if v == NONE else v for k, v in pick.items() if k in FIELDS}
+    new = {k: v for k, v in new.items() if k != "place" or v}
     if pick.get("move") in STAGE_MOVES:
         new["camera"] = pick["move"]
     if "set" in new and "light" not in new and new["set"] != scene.set:
@@ -73,13 +77,22 @@ def lengths(plan: ShotPlan) -> list[float]:
 
 
 def keep_lengths(video: videos.Video, script_hash: str, plan: ShotPlan) -> None:
-    """With music the cuts move to the beat. Finding the beat is slow, so the screens reuse the answer."""
+    """With music the cuts move to the beat. Finding the beat is slow, so the screens reuse the answer
+    until something that decides the lengths is changed."""
     videos.write_json(video.dir / "stage" / "lengths.json", {
         "for": _length_key(video, script_hash), "lengths": lengths(plan)})
 
 
 def _length_key(video: videos.Video, script_hash: str) -> str:
-    return f"{script_hash}:{video.uploads.get('music', '')}"
+    """The script, the music, the lead's plan and your joins between shots: what the lengths depend on."""
+    h = hashlib.sha256(script_hash.encode())
+    for path in (video.upload("music"), video.dir / "lead_plan.json"):
+        at = path.stat() if path and path.is_file() else None
+        h.update(f"{path.name}:{at.st_size}:{at.st_mtime_ns};".encode() if at else b"-;")
+    mine = videos.read_json(video.dir / "choices.json", {}) or {}
+    joins = {i: c["transition"] for i, c in sorted(mine.items()) if c.get("transition")}
+    h.update(repr(joins).encode())
+    return h.hexdigest()
 
 
 def _length(video: videos.Video, script_hash: str, plan: ShotPlan, i: int) -> float:

@@ -473,6 +473,56 @@ def test_the_mascot_can_stand_in_front_of_your_own_picture(app, tmp_path):
     assert app.view(v["id"])["shots"][0]["why"] == "You added this picture."
 
 
+def test_a_mascot_the_director_added_follows_your_picks(app, tmp_path):
+    from ugc.app import director
+
+    v = story(app)
+    pic = tmp_path / "a.png"
+    Image.new("RGB", (108, 192), (90, 90, 90)).save(pic)
+    video = videos.get(v["id"])
+    script = videos.load_script(video)
+    script.beats[0].broll = str(pic)                          # names Jugnu, so the director adds it
+    status = ready("picture", "mascot", "card")
+
+    def mascot():
+        return [x.stage for x in director.build(video, script, status).shots[0].layers if x.tool == "mascot"]
+
+    assert mascot()
+    app.set_shot(v["id"], 0, {"emotion": "angry", "light": "alert"})
+    assert (mascot()[0].emotion, mascot()[0].light) == ("angry", "alert")
+    app.set_shot(v["id"], 0, {"guide": "none"})
+    assert not mascot()
+    assert app.view(v["id"])["shots"][0]["stage"]["kind"] == "set"           # and a 3D set doesn't mind that pick
+
+
+def test_a_changed_join_changes_how_long_the_shot_is(app):
+    v = story(app)
+    video, script = videos.get(v["id"]), videos.load_script(videos.get(v["id"]))
+    from ugc.app import director
+
+    def length(i=0):
+        plan = director.build(video, script, ready("blender", "card"))
+        return stage_app.shot_of(video, videos.script_hash(script), plan, i, "preview").length
+
+    app.set_shot(v["id"], 0, {"transition": "cut"})
+    stage_app.keep_lengths(video, videos.script_hash(script), director.build(video, script, ready("blender", "card")))
+    cut = length()
+    app.set_shot(v["id"], 0, {"transition": "fade"})
+    assert length() > cut
+
+
+def test_the_page_and_the_render_agree_on_the_size(app, monkeypatch):
+    from ugc.app import worker
+
+    video = videos.get(story(app)["id"])
+    for config_says, you_say, size in (("best", "auto", "best"), ("best", "fast", "fast"), ("auto", "auto", "fast")):
+        monkeypatch.setitem(config.providers(), "stage3d", {"quality": config_says})
+        video.settings.stage_quality = you_say
+        page = render.final_quality(you_say, ask=False)
+        worker._stage_quality(video)
+        assert page == render.final_quality(ask=False) == render.final_quality(you_say, ask=False) == size
+
+
 def test_a_pack_goes_in_through_the_app(app, tmp_path):
     with pytest.raises(Refused, match="zip"):
         app.pack_target("jugnu.exe")
