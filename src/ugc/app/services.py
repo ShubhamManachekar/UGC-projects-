@@ -105,8 +105,9 @@ def tool_status(rows: list[dict[str, Any]]) -> dict[str, str | None]:
     return {r["id"][5:]: r["fix"] or None for r in rows if r["group"] == "director"}
 
 
-def fresh(timeout: float = 60) -> list[dict[str, Any]]:
-    """Look again in a new process, which reads `.env` from scratch."""
+def fresh(timeout: float = 180) -> list[dict[str, Any]]:
+    """Look again in a new process, which reads `.env` from scratch. The first time after an install is
+    slow, because Windows checks every file of Manim as it is opened."""
     from .jobs import child_env, python
 
     out = subprocess.run([*python(), "ugc.app.services"], capture_output=True, text=True,

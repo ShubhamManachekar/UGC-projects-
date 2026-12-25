@@ -148,6 +148,7 @@ class Browser:
         driver = os.environ.get("EDGEWEBDRIVER")
         service = webdriver.EdgeService(str(Path(driver) / "msedgedriver.exe")) if driver else None
         self.web = webdriver.Edge(options=options, service=service) if service else webdriver.Edge(options=options)
+        self.web.set_script_timeout(240)
         self.web.get(link)
 
     def find(self, css: str, text: str = "", seconds: float = 30):
@@ -240,7 +241,9 @@ def an_older_setup_is_found_and_left_alone() -> None:
     try:
         page.find(".video-list strong", "रात की ट्रेन")
         check("shows the videos that were there", True)
+        began = time.monotonic()
         rows = {r["id"]: r for r in page.ask("services")}
+        check("knows what's on this PC within a minute, even the first time", time.monotonic() - began < 60, f"{time.monotonic() - began:.0f} s")
         check("uses the keys that were there", rows["openai"]["state"] == "ready")
         check("never shows a key", "not-a-real-key-123" not in page.web.page_source + json.dumps(list(rows.values())))
         page.picture("1-older-setup")
@@ -444,7 +447,9 @@ def main() -> int:
             step()
         except Exception as exc:  # noqa: BLE001  the next try still says something
             traceback.print_exc()
-            check(step.__name__.replace("_", " "), False, f"{type(exc).__name__}: {exc}")
+            check(step.__name__.replace("_", " "), False, f"{type(exc).__name__}: {str(exc).split('Stacktrace')[0]}")
+            subprocess.run(["taskkill", "/F", "/IM", "UGC studio.exe"], capture_output=True, check=False)
+            time.sleep(5)
             log = LOCAL / "UGC studio/log.txt"
             print(log.read_text(encoding="utf-8")[-4000:] if log.is_file() else "no log", flush=True)
     failed = [r for r in results if not r[0]]

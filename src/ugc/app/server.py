@@ -11,6 +11,7 @@ import mimetypes
 import os
 import re
 import secrets
+import sys
 import threading
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -43,6 +44,10 @@ class Server(ThreadingHTTPServer):
         super().__init__((HOST, port), Handler)
         self.app = app or App()
         self.token = secrets.token_urlsafe(24)
+
+    def handle_error(self, request: Any, client_address: Any) -> None:
+        if not isinstance(sys.exc_info()[1], ConnectionError):       # a closed tab is no trouble
+            super().handle_error(request, client_address)
 
     @property
     def port(self) -> int:
