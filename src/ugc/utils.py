@@ -41,6 +41,17 @@ def poll_until(
         time.sleep(interval)
 
 
+def existing_path(text: str) -> Path | None:
+    """The file or folder `text` names, or None when it's something else, such as a description.
+    A script's `broll` and `sfx` can be either. Asking the system about a long sentence raises
+    "File name too long" on Linux and macOS, and similar errors on Windows."""
+    try:
+        path = Path(text)
+        return path if text and path.exists() else None
+    except (OSError, ValueError):
+        return None
+
+
 def item_dir(workspace: Path, item_id: str) -> Path:
     d = workspace / item_id
     d.mkdir(parents=True, exist_ok=True)

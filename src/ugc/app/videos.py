@@ -25,6 +25,7 @@ from pydantic import BaseModel, Field
 from .. import config, store
 from ..direction.models import Beat, BeatKind, DirectedScript, Template
 from ..direction.writer import load_outline, save_script
+from ..utils import existing_path
 
 _ID = re.compile(r"^[a-z0-9][a-z0-9-]{2,70}$")
 _lock = threading.RLock()
@@ -280,7 +281,7 @@ def adopt_pictures(video_id: str) -> None:
         return
     found = False
     for i, beat in enumerate(script.beats):
-        path = Path(beat.broll) if beat.broll else None
+        path = existing_path(beat.broll)
         if i in have or path is None or path.suffix.lower() not in IMAGE_EXT | VIDEO_EXT or not path.is_file():
             continue
         dest = video.dir / "broll" / "yours" / f"picture-{store.new_id()[:8]}{path.suffix.lower()}"

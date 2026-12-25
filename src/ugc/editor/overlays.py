@@ -8,6 +8,7 @@ import textwrap
 from pathlib import Path
 
 from ..direction.models import Template, shows_number
+from ..utils import existing_path
 from .layout import ACCENT, BG, LABEL, SAFE_TOP, H, W
 from .timeline import BeatSpan
 
@@ -38,10 +39,8 @@ def between(a: float, b: float) -> str:
 
 
 def broll_kind(path: str) -> str:
-    if not path:
-        return ""
-    p = Path(path)
-    if not p.is_file():
+    p = existing_path(path)
+    if p is None or not p.is_file():
         return ""
     ext = p.suffix.lower()
     return "image" if ext in IMAGE_EXT else "video" if ext in VIDEO_EXT else ""
