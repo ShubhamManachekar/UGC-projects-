@@ -152,7 +152,8 @@ def draw(character: str, emotions: list[str]) -> None:
     render.tell(f"Drawing the mascot ({names}), kept for next time")
     out = home(character)
     blender.run({"do": "cutouts", "style": catalog.style_of(character), "emotions": emotions,
-                 "kinds": IN + HOLD, "width": SIZE[0], "height": SIZE[1], "samples": 12, "out": str(out.resolve())},
+                 "kinds": IN + HOLD, "width": SIZE[0], "height": SIZE[1], "samples": 12, "out": str(out.resolve()),
+                 "device": render.wanted_device()},
                 on_event)
     for folder in ("frames", "normals"):
         for emotion in emotions:

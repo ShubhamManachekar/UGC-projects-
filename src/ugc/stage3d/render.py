@@ -158,7 +158,7 @@ def device(*, ask: bool = True) -> str:
     """The graphics card Blender renders on, or "" for the processor. Asked once, then remembered."""
     data = _speed()
     how = blender.find()
-    if how is None or _wanted_device() == "cpu":
+    if how is None or wanted_device() == "cpu":
         return ""
     if data.get("blender") != how[1] and ask:
         events = blender.run({"do": "device", "out": str(home())})
@@ -262,7 +262,7 @@ def make(shot: Shot, *, name: str = "The 3D scene") -> Path:
 
     if begun < total:
         blender.run({**shot.job, "do": "frames", "frames": shot.frames, "out": str(frames.resolve()),
-                     "warm_up": total == 1, "device": _wanted_device()}, on_event)
+                     "warm_up": total == 1, "device": wanted_device()}, on_event)
     # the first frame of a run also sets up the renderer, so it isn't how long a frame takes
     _remember(shot, card, took[1:] or took)
     finish(shot, frames)
@@ -275,7 +275,7 @@ def make(shot: Shot, *, name: str = "The 3D scene") -> Path:
     return shot.result
 
 
-def _wanted_device() -> str:
+def wanted_device() -> str:
     return "cpu" if str((config.providers().get("stage3d") or {}).get("device") or "auto") == "cpu" else "auto"
 
 
