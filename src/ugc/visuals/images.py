@@ -12,12 +12,12 @@ from __future__ import annotations
 
 import base64
 import shutil
-import textwrap
 from pathlib import Path
 
 import requests
 
 from .. import auth, config
+from ..director.cards import layout
 from ..editor import media
 from ..editor.fonts import font_for_text
 from .look import with_look
@@ -113,7 +113,9 @@ def local_card(text: str, out: Path, *, aspect: str = "16:9") -> Path:
     """A free fallback: a gradient card with the beat's words, drawn by ffmpeg."""
     w, h = (960, 540) if aspect == "16:9" else (1080, 1920)
     out = out.with_suffix(".png")
-    (out.parent / "_card.txt").write_text(_wrap(text, 18), encoding="utf-8")
+    lines, size = layout(text, w, max_size=h / 7)
+    # Bytes, because Windows would write \r\n and ffmpeg draws that as two line breaks.
+    (out.parent / "_card.txt").write_bytes("\n".join(lines).encode())
     shutil.copy(font_for_text(text), out.parent / "_font.ttf")
     # Bare names + cwd: a Windows drive colon in a path breaks ffmpeg's filter parser.
     media.run_ffmpeg([
@@ -121,15 +123,11 @@ def local_card(text: str, out: Path, *, aspect: str = "16:9") -> Path:
         f"gradients=s={w}x{h}:c0=0x1f2a44:c1=0x3b2f63:x0=0:y0=0:x1={w}:y1={h}:d=1",
         "-vf", (f"drawbox=x=24:y=24:w={w - 48}:h={h - 48}:color=white@0.18:t=4,"
                f"drawtext=fontfile=_font.ttf:textfile=_card.txt:expansion=none:"
-               f"fontsize={int(h / 7)}:fontcolor=white:line_spacing=10:x=(w-text_w)/2:y=(h-text_h)/2"),
+               f"fontsize={size}:fontcolor=white:line_spacing=10:x=(w-text_w)/2:y=(h-text_h)/2"),
         "-frames:v", "1", out.name], cwd=out.parent)
     for name in ("_card.txt", "_font.ttf"):
         (out.parent / name).unlink(missing_ok=True)
     return out
-
-
-def _wrap(text: str, width: int) -> str:
-    return "\n".join(textwrap.wrap(text, width=width)) or text
 
 
 def _raise(resp, what: str) -> None:
