@@ -9,6 +9,7 @@ handed to the renderer as files, so making the video itself never spends anythin
 from __future__ import annotations
 
 import importlib.util
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ..direction.models import DirectedScript
@@ -142,7 +143,9 @@ def wanted(video: videos.Video, script: DirectedScript, status: dict[str, str | 
     """Shot -> the tool it is meant to use, before any fallback, ignoring files already there."""
     mine = choices(video)
     drawn = build(video, script, status, files=False)
-    return {s.index: mine.get(s.index, {}).get("tool") or s.base.tool for s in drawn.shots}
+    want = {s.index: mine.get(s.index, {}).get("tool") or s.base.tool for s in drawn.shots}
+    there = {s.index for s in drawn.shots if s.base.source and Path(s.base.source).exists()}      # named in the script
+    return {i: t for i, t in want.items() if i not in there}
 
 
 def to_make(want: dict[int, str], have: set[int], only: list[int] | None = None) -> dict[int, str]:

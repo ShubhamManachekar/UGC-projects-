@@ -296,6 +296,7 @@ class App:
         if video.mode == "pictures":
             script.template = video.template
         videos.put_script(video_id, script, order=[None] * len(script.beats))
+        videos.adopt_pictures(video_id)
         return self.view(video_id)
 
     def blank_script(self, video_id: str) -> dict[str, Any]:
@@ -358,7 +359,7 @@ class App:
             v.uploads[kind] = path.name
             if kind == "music":
                 v.music_license, v.music_credit = license, credit.strip()
-            if old and old != path:
+            if old and old != path and not self.jobs.busy(video_id):     # a video being made may still read it
                 try:
                     old.unlink()
                 except OSError:

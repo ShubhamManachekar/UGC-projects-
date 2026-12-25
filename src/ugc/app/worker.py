@@ -372,32 +372,46 @@ def pictures(video: videos.Video, options: dict) -> dict:
         return _drawn_pictures(video, options)
     from ..visuals.broll import fill_broll
 
-    script = _script(video)
+    videos.adopt_pictures(video.id)
+    script, have = _script(video), videos.pictures(video)
     only = options.get("only")
     config.providers().setdefault("visuals", {})["look"] = video.settings.look      # this process only
-    have = videos.pictures(video)
-    asked = script.model_copy(deep=True)
-    for i, beat in enumerate(asked.beats):
-        if only is not None and i not in only:
-            beat.visual = "face"                         # fill_broll leaves these shots alone
-        elif i in have and only is None:
-            beat.broll = str(have[i])
     policy = _channel(video)[2]
     use_font_for(script.all_text())
     dest = video.dir / "broll" / time.strftime("%Y%m%d-%H%M%S")
     doing("Making the pictures")
+    made, problems, usd = [], [], 0.0
     with watching("ugc.visuals.broll", generate_image="Making a picture"), \
             watching("ugc.motion", render_motion="Drawing an animation"), \
             watching("ugc.visuals.clips", omni_clip="Making a moving clip"):
-        res = fill_broll(asked, dest, policy=policy, provider=options["provider"],
-                         clips=bool(options.get("clips")))
-    for shot, path, _used in res.made:
-        videos.set_picture(video, shot - 1, Path(path))
-    usd = _picture_spend(res.made)
-    if usd:
-        say(spent_usd=usd)
-    fallbacks = [n for n in res.skipped if "failed" in n]
-    return {"made": [[shot, used] for shot, _p, used in res.made], "problems": fallbacks}
+        for i in range(len(script.beats)):
+            if i in have if only is None else i not in only:
+                continue
+            asked = script.model_copy(deep=True)
+            for j, beat in enumerate(asked.beats):
+                if j != i:
+                    beat.visual = "face"                 # fill_broll leaves these shots alone
+            # One shot at a time: what is made and paid for is kept even if a later shot fails.
+            try:
+                res = fill_broll(asked, dest, policy=policy, provider=options["provider"],
+                                 clips=bool(options.get("clips")))
+                new, notes = res.made, [n for n in res.skipped if "failed" in n]
+            except Exception as exc:  # noqa: BLE001  the other shots can still be made
+                traceback.print_exc()
+                said = explain(f"{type(exc).__name__}: {exc}")
+                notes = [f"Shot {i + 1}: {said['what']} {said['todo']}"]
+                still = dest / f"broll_{i + 1:02d}.png"      # its picture came, and turning it into a clip failed
+                new = [(i + 1, str(still), options["provider"])] if still.is_file() else []
+            problems += notes
+            for shot, path, used in new:
+                videos.set_picture(video, shot - 1, Path(path))
+                made.append([shot, used])
+            usd += _picture_spend(new)
+            if usd:
+                say(spent_usd=round(usd, 4))
+    if problems and not made:
+        raise RuntimeError("Pictures: " + " ".join(problems))
+    return {"made": made, "problems": problems}
 
 
 def _picture_spend(made: list[tuple[int, str, str]]) -> float:
