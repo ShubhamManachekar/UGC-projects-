@@ -98,3 +98,16 @@ def test_caption_zone_avoids_busy_band(tmp_path):
     assert zone == "center" and scores["low"] > scores["center"]
     zone_all, _ = pick_caption_zone(v, prefer=("low", "center"))
     assert zone_all is None                                   # everything busy: skip captions
+
+
+@pytest.mark.skipif(not HAS_FFMPEG, reason="ffmpeg not installed")
+def test_delivered_as_asked(tmp_path):
+    from ugc.quality import check_delivery
+
+    v = _video(tmp_path / "d.mp4", "null", 3)
+    assert check_delivery(v)[0].status == "pass"
+    assert check_delivery(v, target_sec=3.0)[0].status == "pass"
+    assert check_delivery(v, target_sec=15.0)[0].status == "fail"
+    assert check_delivery(v, size=(1920, 1080))[0].status == "fail"
+    (tmp_path / "bad.mp4").write_bytes(b"not a video")
+    assert check_delivery(tmp_path / "bad.mp4")[0].status == "fail"

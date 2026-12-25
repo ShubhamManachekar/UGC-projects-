@@ -226,6 +226,7 @@ def lyric_quality(cues, beats, dur, colors, video, lic, credit):
     """Measured house rules for a lyric video (docs/quality-rules.md)."""
     from ..quality import (
         Palette,
+        check_delivery,
         check_music,
         check_opening,
         check_render,
@@ -244,4 +245,4 @@ def lyric_quality(cues, beats, dur, colors, video, lic, credit):
     starts = [c.start for c in cues]
     timeline = [r for r in check_timeline(starts, dur, beats=beats, fps=FPS) if r.id != "Q7"]
     return report(timeline, style, check_render(check_frames(video), check_audio(video)),
-                  check_opening(video), check_music(lic, credit))
+                  check_opening(video), check_delivery(video), check_music(lic, credit))

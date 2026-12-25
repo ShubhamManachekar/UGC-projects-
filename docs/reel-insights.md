@@ -21,6 +21,7 @@ or copied, and no tool they mention is installed without a separate check (paid 
 | 14 | mihail_artificial | "Reels Factory": 12 Claude agents cutting an edit on a code timeline |
 | 15 | dramakadosa | A one-shot voxel lyric video in Hindi that loops |
 | 16 | uzaircreatives52 | A 3D motion graphic built entirely in code by Claude Opus 5.6 |
+| 17 | nextgenaihubs | A pointer to one GitHub list of agent video skills |
 
 ## 1. Split-screen listicle (theamirafridi)
 **What it shows:** a top panel with the item name and a "02/09" counter, the speaker below,
@@ -177,6 +178,21 @@ a vertical frame and still needed After Effects polish.
 **In the repo:** two rules: Q27 (fills the vertical frame; code measures letterbox bars) and Q28
 (small details move too, judged by the inspectors). The OpenFilm panel page is where such
 code-drawn scenes go.
+
+## 17. One list of agent video skills (nextgenaihubs)
+**What it shows:** a voxel presenter points to zhuyansen/awesome-claude-video-skills, a list of
+several hundred open-source skills and toolkits that let coding agents make video, sorted into ten
+kinds (promo, explainers, editing, shorts, motion graphics, avatars, music videos and more), each
+security-graded by the list's owner. The list itself is CC0; every listed project has its own licence.
+**What the list taught:** its owners made 16 of these skills produce the same 15-second film. All
+16 passed four checks (plays, right length and size, every line readable, picture moves), and so did
+Claude Code with no skill at all. What differed was time, sound and whether the film had a look of
+its own: 6 of 16 came out looking like the no-skill default. A skill earns its place with a look, a
+workflow or footage to edit, not with "it renders".
+**In the repo:** Q29 (delivered as asked; measured: plays, 1080x1920, length within half a second)
+and Q30 (a look of its own; the director names the look first and redesigns anything that looks like
+the default). No skill from the list was installed: each would need its own licence check and a
+SkillSpector scan first.
 
 ## Two repositories studied (both MIT)
 **aslanzubairaev/reels-factory:** a desktop studio plus Claude Code agents that take an idea to a

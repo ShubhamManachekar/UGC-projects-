@@ -88,6 +88,11 @@ RULES: list[Rule] = [
          "Picture fills 1080x1920 with no letterbox bars; a 16:9 piece is re-composed, not boxed."),
     Rule("Q28", "Small details move too", "judged", "render",
          "Secondary motion sells it: debris, falling letters, pieces settling after the main move."),
+    Rule("Q29", "Delivered as asked", "measured", "render",
+         "The file plays, has a picture, is 1080x1920 and is within half a second of the length asked."),
+    Rule("Q30", "A look of its own", "judged", "style",
+         "The director names the look before building; centred white type on a dark gradient is the "
+         "default every tool makes, so a reel that looks like it gets a redesign."),
 ]
 BY_ID = {r.id: r for r in RULES}
 
@@ -139,6 +144,7 @@ def rules_markdown() -> str:
             "type pairing), the voxel lyric reel (one continuous shot, a seamless loop, lyrics in "
             "Devanagari), Ootto's hook checklist (frame 0 moving, first word fast, no made-up numbers, "
             "sounds human), the code-built 3D reel (secondary motion, native vertical), "
+            "the awesome-claude-video-skills bake-off (delivery checks, a look of its own), "
             "reels-factory's script gate (visual = proof, AI visuals rare) and Instagram's own interface (safe zones). See "
             "docs/reel-insights.md."), ""]
     return "\n".join(out)
@@ -205,6 +211,25 @@ def check_voice_start(first_word: float | None) -> list[RuleResult]:
     if first_word is None:
         return [_r("Q22", None, "no words")]
     return [_r("Q22", first_word <= 0.5, f"first word at {first_word:.2f}s")]
+
+
+def check_delivery(video, target_sec: float | None = None,
+                   size: tuple[int, int] = (1080, 1920)) -> list[RuleResult]:
+    """Q29: plays, right size, right length (a skipped length when none was asked)."""
+    from .editor import media
+
+    try:
+        info = media.probe(video)
+    except Exception as exc:  # noqa: BLE001 - unreadable file is the failure being checked
+        return [_r("Q29", False, f"does not play: {exc}")]
+    problems = []
+    if info.duration <= 0 or not info.width:
+        problems.append("no picture")
+    if (info.width, info.height) != size:
+        problems.append(f"{info.width}x{info.height}, asked {size[0]}x{size[1]}")
+    if target_sec is not None and abs(info.duration - target_sec) > 0.5:
+        problems.append(f"{info.duration:.1f}s, asked {target_sec:.1f}s")
+    return [_r("Q29", not problems, "; ".join(problems) or f"{info.width}x{info.height}, {info.duration:.1f}s")]
 
 
 def check_opening(video) -> list[RuleResult]:

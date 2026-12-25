@@ -21,6 +21,7 @@ from ..direction.models import DirectedScript, ReelBreakdown, Template
 from ..direction.review import Review, review_script
 from ..quality import (
     QualityReport,
+    check_delivery,
     check_opening,
     check_render,
     check_script,
@@ -177,7 +178,8 @@ class Crew:
                          check_timeline([s.start for s in spans], frames.duration,
                                         sfx_at=[s.start for s in spans if s.sfx] or None,
                                         caption_words=3, fps=frames.fps),
-                         check_render(frames, audio), check_opening(video))
+                         check_render(frames, audio), check_opening(video),
+                         check_delivery(video))
         measured = {"frames": frames.model_dump(), "audio": audio.model_dump(),
                     "quality_report": quality.summary()}
         verdict = self.llm.ask_json(

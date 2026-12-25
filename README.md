@@ -134,7 +134,7 @@ must appear in the brief, and lines that sound machine-written are flagged. `ugc
 layout puts captions in the calmest band of the frame (or leaves them off if every band is busy).
 
 ## Quality rules
-`docs/quality-rules.md` (also `ugc quality-rules`) lists 28 house rules. The writer, director, blind
+`docs/quality-rules.md` (also `ugc quality-rules`) lists 30 house rules. The writer, director, blind
 reviewers and inspectors get them in their prompts; code measures the measurable ones (hook length,
 scene pace, cuts on the beat, sound on cuts, palette and contrast, safe zones, caption size, picture,
 loudness, music licence) on every `ugc edit`, `ugc crew` and `ugc lyric-video` run and prints the score.

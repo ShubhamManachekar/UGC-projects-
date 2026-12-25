@@ -131,6 +131,7 @@ def _quality(script, spans, duration, style, video, *, caption_y=None, first_wor
     """Measured house rules (docs/quality-rules.md) for this edit."""
     from ..quality import (
         Palette,
+        check_delivery,
         check_opening,
         check_render,
         check_script,
@@ -153,4 +154,5 @@ def _quality(script, spans, duration, style, video, *, caption_y=None, first_wor
 
         parts.append(check_render(check_frames(video), check_audio(video, target_lufs=style.target_lufs)))
         parts.append(check_opening(video))
+        parts.append(check_delivery(video))
     return report(*parts)

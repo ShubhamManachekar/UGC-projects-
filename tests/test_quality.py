@@ -29,7 +29,7 @@ def test_doc_is_generated_from_rules():
 
 def test_every_role_gets_the_rules():
     for prompt in (roles.WRITER, roles.BLIND_REVIEWER, roles.DIRECTOR_DECIDE, roles.DIRECTOR_VERDICT):
-        assert "Q1." in prompt and "Q28." in prompt
+        assert "Q1." in prompt and "Q30." in prompt
     for prompt in (roles.VISUALS_INSPECTOR, roles.FRAME_INSPECTOR):
         assert "Q14." in prompt and "Q1." not in prompt          # judged rules only
     assert roles.BLIND_REVIEWER.format(lens="x")                  # still formats cleanly
