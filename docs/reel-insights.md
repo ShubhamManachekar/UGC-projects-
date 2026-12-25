@@ -194,8 +194,8 @@ recorder, Gemini covers (paid), its Russian-language agent prompts.
 reel builder, humanizer, content factory and more), rendering with Remotion plus optional Runway
 Seedance clips. Taken (own code and wording): the 8-point hook checklist as measured rules (Q21 frame 0
 already moving, Q22 first word within 0.5 s) and judged ones (Q26 no made-up numbers), and an AI-tell
-check for scripts and captions (Q25, `ugc.direction.humanize`). Left out: Remotion (its licence needs
-a paid company licence for larger teams; ffmpeg and OpenFilm cover the same ground here), Runway
+check for scripts and captions (Q25, `ugc.direction.humanize`). Left out: Remotion (free only for companies of up to
+3 people, a paid company licence above that; ffmpeg and OpenFilm cover the same ground here), Runway
 Seedance (paid, ~$6-12 a reel, and its API wasn't verified here), the reel downloader and the
 auto-DM comment responder (other people's videos, and messages sent without review).
 No skill from either repo was installed into any agent setup, so no SkillSpector scan was needed;
