@@ -1,0 +1,14 @@
+# What the Windows app needs from PyPI: the project's own list without the parts only `ugc run`
+# uses (trends, YouTube upload), plus Manim for numbers and charts. After a change, run:
+#   uv pip compile requirements.in --python-version 3.14 --python-platform x86_64-pc-windows-msvc
+#     --generate-hashes --only-binary :all: --no-binary srt -o requirements.txt
+anthropic>=0.40
+pydantic>=2.6
+pyyaml>=6.0
+python-dotenv>=1.0
+requests>=2.31
+typer>=0.12
+rich>=13.7
+tenacity>=8.2
+google-auth>=2.0
+manim>=0.19

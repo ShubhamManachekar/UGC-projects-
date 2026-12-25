@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from .. import config
 from ..editor import media
 from .models import MotionScene
 
@@ -17,9 +18,13 @@ JS_DIR = Path(__file__).with_name("js")
 SCRIPT = JS_DIR / "three_scene.mjs"
 
 
+def _node() -> str | None:
+    return config.bundled("node/node.exe") or shutil.which("node")
+
+
 def available() -> str | None:
     """None when Three.js scenes can render here, else the reason they can't."""
-    if not shutil.which("node"):
+    if not _node():
         return "Node.js is not installed (needed for Three.js scenes)."
     if not (JS_DIR / "node_modules" / "three").is_dir():
         return f"Three.js is not installed: run `npm install` in {JS_DIR}"
@@ -42,7 +47,7 @@ def render_three(spec: MotionScene, out: Path) -> Path:
                    "values": spec.values, "labels": spec.labels,
                    "palette": spec.palette.model_dump(), "flat_bg": spec.flat_background}
         (work / "spec.json").write_text(json.dumps(js_spec), encoding="utf-8")
-        proc = subprocess.run([shutil.which("node"), str(SCRIPT), str(work / "spec.json"),
+        proc = subprocess.run([_node(), str(SCRIPT), str(work / "spec.json"),
                                str(work / "frames")], cwd=JS_DIR, capture_output=True, text=True,
                               check=False)
         if proc.returncode != 0:

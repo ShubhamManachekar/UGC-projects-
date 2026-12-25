@@ -66,7 +66,7 @@ class App:
                 + [{"id": k, "name": k.replace("_", " ").capitalize(), "about": "; ".join(v[:3])}
                    for k, v in LOOKS.items()],
                 "licenses": [{"id": k, "name": n} for k, n in LICENSES.items()],
-                "keys_file": str(config.ROOT / ".env"), "folder": str(videos.root()),
+                "keys_file": str(config.env_file()), "folder": str(videos.root()),
                 "inr_per_usd": costs.INR_PER_USD}
 
     def services(self, *, fresh: bool = False) -> list[dict[str, Any]]:
@@ -514,7 +514,7 @@ class App:
     def open_on_pc(self, what: str, video_id: str = "", take: int | None = None) -> dict[str, Any]:
         """Open the keys file or a video's folder in the computer's own program."""
         if what == "keys":
-            path = config.ROOT / ".env"
+            path = config.env_file()
             if not path.exists():
                 example = config.ROOT / ".env.example"
                 path.write_text(example.read_text(encoding="utf-8") if example.is_file() else "", encoding="utf-8")
