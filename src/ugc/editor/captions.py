@@ -9,6 +9,8 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import media
+
 
 @dataclass
 class Word:
@@ -166,10 +168,6 @@ def zone_busyness(video, zones: dict[str, tuple[int, int]] | None = None,
                   samples: int = 6) -> dict[str, float]:
     """Edge density per candidate band of a 1080x1920 frame, averaged over a few frames.
     Higher = more detail (text, graphics, faces) that captions would cover."""
-    import re
-
-    from . import media
-
     zones = zones or CAPTION_ZONES
     dur = max(0.1, media.probe(video).duration)
     step = dur / (samples + 1)

@@ -7,7 +7,7 @@ import pytest
 from ugc.direction.models import BeatKind, shows_number
 from ugc.direction.writer import load_outline
 from ugc.editor import Style, edit, media
-from ugc.editor.render import BAR_X, BAR_Y, progress_markers
+from ugc.editor.overlays import BAR_X, BAR_Y, progress_markers
 from ugc.editor.timeline import BeatSpan, plan_beats
 from ugc.quality import check_script
 
