@@ -23,7 +23,7 @@ from . import plain, videos
 STEP_NAMES = {
     "write_quick": "Writing the script", "write_crew": "Writing the script with the crew",
     "write_signin": "Writing the script on your sign-ins", "direct": "The lead director plans the shots",
-    "pictures": "Making the pictures", "render": "Making the video",
+    "pictures": "Making the pictures", "render": "Making the video", "stage": "Drawing in 3D",
     "inspect": "Having the crew watch it", "reference": "Studying the reference reel",
 }
 ACTIVE = ("waiting", "running")
@@ -165,10 +165,12 @@ class Jobs:
                     continue
                 with self._lock:
                     if "doing" in event and not job.get("stopping"):
-                        if job["doing"] not in ("Starting", event["doing"]):
+                        # `more`: the same thing, further along, so it isn't another step
+                        if job["doing"] not in ("Starting", event["doing"]) and not event.get("more"):
                             job["done_steps"] = [*job["done_steps"], job["doing"]][-30:]
                         job["doing"] = event["doing"]
-                        log.write(f"> {event['doing']}\n")
+                        if not event.get("more"):
+                            log.write(f"> {event['doing']}\n")
                     if "spent_usd" in event:
                         job["spent_usd"] = event["spent_usd"]
                     if "result" in event:

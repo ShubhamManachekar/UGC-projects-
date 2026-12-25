@@ -43,7 +43,9 @@ def redact(text: str) -> str:
 
 # (pattern in the error, what happened, what to do, screen that helps)
 _ERRORS: list[tuple[str, str, str, str]] = [
-    (r"RuntimeError: (Crew|Pictures): ", "", "", ""),
+    (r"(RuntimeError: (Crew|Pictures)|BlenderError: Blender): ", "", "", ""),
+    (r"Blender (is not|isn't)", "Blender isn't installed, or this app can't find it.",
+     "See Tools for how to install it, or pick another tool for this shot.", "services"),
     (r"ff(mpeg|probe) not found", "ffmpeg isn't installed, or this app can't find it.",
      "Install ffmpeg, then close the app and open it again.", "services"),
     (r"No Claude credentials|Could not resolve authentication|x-api-key|ANTHROPIC_API_KEY",

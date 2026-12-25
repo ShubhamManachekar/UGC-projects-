@@ -80,3 +80,10 @@ crew_signin:
   picture_timeout_sec: 300
   agy_picture_args: []      # extra flags your PC test needed to save the file, if any
   codex_picture_args: []
+
+# Real 3D sets and the channel's mascot, rendered by Blender on this PC (`ugc stage`, docs/3d-sets.md). Free.
+stage3d:
+  mascot: jugnu             # jugnu | mitti | siyar: who stands in a shot when nobody picked
+  quality: auto             # auto | fast (540p) | good (720p) | best (1080p); auto = good on a graphics card, else fast
+  device: auto              # auto | cpu: auto uses the graphics card when Blender finds one
+  blender: ""               # full path to blender(.exe), only when it isn't found by itself

@@ -15,10 +15,12 @@ from .. import config
 from ..direction.models import DirectedScript, Template
 from ..director import signin
 from ..editor.render import GRADES
+from ..stage3d import render as stage_render
+from ..stage3d.render import FINAL
 from ..utils import kill_tree
 from ..visuals.images import ON_YOUR_PLAN
 from ..visuals.look import LOOKS
-from . import costs, director, jobs, plain, plan, services, videos
+from . import costs, director, jobs, plain, plan, services, stage, videos
 from .videos import IMAGE_EXT, VIDEO_EXT
 
 AUDIO_EXT = {".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac"}
@@ -112,6 +114,27 @@ class App:
         if login is not None:
             kill_tree(login)
 
+    # ── the mascot's ready-made pictures ──────────────────────────────────────
+
+    @staticmethod
+    def pack_target(name: str) -> Path:
+        if Path(name).suffix.lower() != ".zip":
+            raise Refused("Pick the mascot pack, a zip file.")
+        folder = stage_render.home() / "incoming"
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder / f"{videos.store.new_id()[:8]}.zip"
+
+    def pack_added(self, path: Path) -> list[dict[str, Any]]:
+        from ..stage3d import cutout
+
+        try:
+            cutout.add_pack(path)
+        except (ValueError, OSError) as exc:
+            raise Refused(str(exc) if isinstance(exc, ValueError) else "That zip couldn't be read.") from exc
+        finally:
+            path.unlink(missing_ok=True)
+        return self.services(fresh=True)
+
     def close(self) -> None:
         for account in list(self._logins):
             self._stop_login(account)
@@ -158,6 +181,7 @@ class App:
             "upload_urls": {k: self._url(video, p) for k in ("footage", "music", "reference")
                             if (p := video.upload(k))},
             "reference_notes": self._reference(video), "jobs": self.jobs.list(video.id, limit=12)}
+        out["stage_note"] = stage.note(out["shots"])
         current = videos.script_hash(script) if script else ""
         out["takes"] = [self._take(video, t, current) for t in reversed(video.takes)]
         return out
@@ -170,7 +194,7 @@ class App:
 
     def _shots(self, video: videos.Video, script: DirectedScript, pics: dict[int, Path]) -> list[dict[str, Any]]:
         if self._drawn(video):
-            return director.describe(video, script, self.tool_status())
+            return director.describe(video, script, self.tool_status(), lambda path: self._url(video, path))
         shots, split = plan.describe(script), script.template == Template.SPLIT_LISTICLE
         for s in shots:
             if not split:                    # the editor shows no pictures in this layout
@@ -279,7 +303,7 @@ class App:
                 v.shots_ok = bool(data["shots_ok"])
             if "settings" in data:
                 merged = {**v.settings.model_dump(), **data["settings"]}
-                if merged["grade"] not in GRADES or merged["look"] not in ("", *LOOKS):
+                if merged["grade"] not in GRADES or merged["look"] not in ("", *LOOKS) or merged["stage_quality"] not in FINAL:
                     raise Refused("That look or colour isn't available.")
                 v.settings = videos.Settings.model_validate(merged)
 
@@ -307,7 +331,8 @@ class App:
     def set_shot(self, video_id: str, shot: int, data: dict[str, Any]) -> dict[str, Any]:
         """Your choice of tool, camera move or join for one shot."""
         self._not_busy(video_id)
-        video, change = videos.get(video_id), {k: str(v) for k, v in data.items() if k in ("tool", "move", "transition")}
+        video, change = videos.get(video_id), {k: str(v) for k, v in data.items()
+                                                 if k in ("tool", "move", "transition", *stage.FIELDS)}
         script = self._script(video)
         if script is None or not 0 <= shot < len(script.beats):
             raise Refused("That shot isn't there any more.")
@@ -478,6 +503,11 @@ class App:
             service = f"signin:{provider.removesuffix('_signin')}" if provider in ON_YOUR_PLAN else provider
             if provider != "local" and not self.ready(service):
                 return because("That service isn't signed in.", "services")
+        if step == "stage":
+            if script is None or not self._drawn(video):
+                return because("Write a script first.", "script")
+            if self.tool_status().get("blender", "off") is not None:
+                return because("Blender isn't installed, and it draws the 3D sets.", "services")
         if step == "inspect":
             if not self.ready("claude"):
                 return because("Claude isn't signed in, so the crew can't watch it.", "services")

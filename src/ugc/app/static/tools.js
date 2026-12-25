@@ -35,8 +35,23 @@ export async function tools(main) {
         h("ul", { class: "tools" }, rows.map((s) => h("li", { class: s.state },
           h("span", { class: "state" }, icon(STATES[s.state][0]), s.how && s.state === "ready" ? `Ready, ${s.how.charAt(0).toLowerCase()}${s.how.slice(1)}` : s.group === "ai" && s.state === "needs_sign_in" ? "No key yet" : STATES[s.state][1]),
           h("div", {}, h("strong", {}, s.name), h("span", { class: "sub" }, coded(s.use), s.cost && `. ${s.cost}`),
-            s.fix && h("p", { class: "fix" }, coded(s.fix)))))));
+            s.fix && h("p", { class: "fix" }, coded(s.fix)), s.id === "mascot" && packButton(s.state))))));
     })));
+}
+
+/** Adds the mascot's ready-made pictures from a zip. */
+function packButton(now) {
+  const input = h("input", { type: "file", accept: ".zip", hidden: true, onchange: async () => {
+    const file = input.files[0];
+    input.value = "";
+    if (!file) return;
+    button.textContent = "Adding…";
+    const rows = await attempt(() => api(`mascot/pack?${new URLSearchParams({ name: file.name })}`, { method: "PUT", file }), button);
+    if (rows) { await loadServices(); toast("The pictures are in"); }
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  } });
+  const button = h("button", { type: "button", onclick: () => input.click() }, now === "ready" ? "Add a newer pack" : "Add the pack");
+  return h("p", {}, button, input);
 }
 
 const MARK = { done: ["tick", "Done"], failed: ["warn", "Didn't work"], stopped: ["stop", "Stopped"], running: ["play", "Running"], waiting: ["play", "Waiting"] };

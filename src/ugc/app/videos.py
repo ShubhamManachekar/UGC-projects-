@@ -61,6 +61,7 @@ class Settings(BaseModel):
     cut_silence: bool = True
     captions: bool = True               # videos without filming: the words on screen
     technique_cards: bool = False       # ... and a card that names each move, for how-to videos
+    stage_quality: str = "auto"         # 3D sets: auto | fast | good | best
     music_volume: float = Field(default=0.22, ge=0.0, le=0.6)
 
 

@@ -13,7 +13,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ..direction.models import DirectedScript
-from . import costs, plan, videos
+from ..stage3d import catalog
+from . import costs, plan, stage, videos
 
 if TYPE_CHECKING:
     from ..director.plan import ShotPlan
@@ -22,6 +23,8 @@ if TYPE_CHECKING:
 TOOLS = {
     "card": ("Word card", "Big words on a dark card, drawn on this PC."),
     "three": ("3D scene", "Windows piling up, flying bits or 3D bars, drawn on this PC."),
+    "blender": ("3D set", "A real room with the mascot acting in it, rendered on this PC. Takes minutes, not seconds."),
+    "mascot": ("The mascot", "Stands in front of the picture."),
     "manim": ("Numbers and charts", "A counter, a bar chart or steps, drawn on this PC."),
     "picture": ("My own picture", "A photo, screenshot or clip that you add."),
     "speaker": ("Me on camera", "A clip of you that you add for this shot."),
@@ -89,7 +92,9 @@ def choices(video: videos.Video) -> dict[int, dict[str, str]]:
 def choose(video: videos.Video, script: DirectedScript, shot: int, change: dict[str, str]) -> None:
     from ..director.plan import CAMERA_MOVES, TRANSITIONS
 
-    allowed = {"tool": tuple(_tools()), "move": CAMERA_MOVES, "transition": TRANSITIONS}
+    moves = tuple(dict.fromkeys((*CAMERA_MOVES, *stage.STAGE_MOVES)))
+    allowed = {"tool": tuple(t for t, known in _tools().items() if not known.overlay), "move": moves,
+               "transition": TRANSITIONS, **stage.allowed()}
     for key, value in change.items():
         if key not in allowed or value not in ("", *allowed[key]):
             raise ValueError(f"{value or key} isn't something the director can do.")
@@ -127,10 +132,12 @@ def build(video: videos.Video, script: DirectedScript, status: dict[str, str | N
             shot.fallback_from, shot.reason = "", "You chose this."
             shot.technique, shot.technique_note = technique_for(tool, spec, shot.camera)
         base = shot.base
-        if base.tool not in ("card", "three", "manim"):       # its title goes over it; the spoken words are captions
+        if base.tool not in ("card", "three", "manim", "blender"):       # its title goes over it; the spoken words are captions
             base.prompt, base.text = base.prompt or base.text, beat.on_screen
-        if "move" in pick:
-            shot.camera = Camera(move=pick["move"], strength=0.0 if pick["move"] == "static" else 0.14)
+        if "move" in pick and base.tool != "blender":
+            move = catalog.PLAIN_MOVE.get(pick["move"], pick["move"])
+            shot.camera = Camera(move=move, strength=0.0 if move == "static" else 0.14)
+        stage.apply(shot, beat, pick)
         if "transition" in pick:
             shot.transition = pick["transition"]
             shot.transition_sec = 0.0 if pick["transition"] == "cut" else 0.4
@@ -183,8 +190,10 @@ def estimate(make: dict[int, str]) -> costs.Estimate:
 
 # ── for the screens ───────────────────────────────────────────────────────────
 
-def describe(video: videos.Video, script: DirectedScript, status: dict[str, str | None]) -> list[dict[str, Any]]:
-    built = {s.index: s for s in build(video, script, status).shots}
+def describe(video: videos.Video, script: DirectedScript, status: dict[str, str | None], url: Any = str) -> list[dict[str, Any]]:
+    whole = build(video, script, status)
+    built, order = {s.index: s for s in whole.shots}, {s.index: i for i, s in enumerate(whole.shots)}
+    now, mine = videos.script_hash(script), choices(video)
     want, have = wanted(video, script, status), videos.pictures(video)
     lead = videos.read_json(video.dir / "lead_plan.json") or {}
     by_lead = lead.get("script") == videos.script_hash(script)      # else nobody made anything yet
@@ -196,12 +205,20 @@ def describe(video: videos.Video, script: DirectedScript, status: dict[str, str 
         tool = want.get(shot.index, shot.base.tool)
         row.update(start=shot.start, seconds=shot.length, tool=tool, tool_name=named(tool, TOOLS),
                    cost=cost_of(tool), needs_file=needs_file(tool),
-                   camera={"move": shot.camera.move, "name": named(shot.camera.move, CAMERA), "source": "plan"},
+                   camera=_camera(shot),
                    transition=shot.transition, technique=shot.technique, technique_note=shot.technique_note,
                    why=_reason(shot), worker=shot.worker if by_lead else "",
                    layers=[named(x.tool, TOOLS) for x in shot.layers if x.role != "base"],
-                   chosen=choices(video).get(shot.index, {}), waiting=shot.index in waiting(want, set(have)))
+                   stage=stage.describe(video, now, whole, order[shot.index], mine.get(shot.index, {}), url),
+                   chosen=mine.get(shot.index, {}), waiting=shot.index in waiting(want, set(have)))
     return shots
+
+
+def _camera(shot: Any) -> dict[str, str]:
+    if shot.base.tool == "blender":                          # the set has a few moves of its own
+        move = shot.base.stage.camera
+        return {"move": move, "name": named(move, catalog.MOVES), "source": "plan"}
+    return {"move": shot.camera.move, "name": named(shot.camera.move, CAMERA), "source": "plan"}
 
 
 def _reason(shot: Any) -> str:
@@ -231,7 +248,8 @@ def catalogue(status: dict[str, str | None]) -> dict[str, Any]:
         "tools": [{"id": "", "name": "Director's pick", "about": "Chosen for this shot from what's ready.",
                    "cost": "free", "off": ""}]
         + [{"id": t, "name": named(t, TOOLS), "about": TOOLS.get(t, ("", known.label))[1], "cost": known.cost,
-            "off": "" if status.get(t) is None else _why(str(status[t]))} for t, known in _tools().items()],
+            "off": "" if status.get(t) is None else _why(str(status[t]))} for t, known in _tools().items() if not known.overlay],
+        "stage": stage.catalogue(status),
         "camera": [{"id": m, "name": named(m, CAMERA), "about": CAMERA.get(m, ("", ""))[1]} for m in CAMERA_MOVES],
         "transitions": [{"id": t, "name": named(t, JOINS)} for t in TRANSITIONS], "camera_renders": True}
 

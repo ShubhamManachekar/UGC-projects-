@@ -5,6 +5,7 @@ import { isReady, poll, state } from "./app.js";
 import { frame, lang, moveDemo } from "./frame.js";
 import { STEPS } from "./home.js";
 import { logBox } from "./tools.js";
+import { guideFields, qualityField, setFields } from "./stage.js";
 
 let cur = null;                         // the open video: {view, step, shot, script, order, take, refs...}
 const typed = new Map();                 // words not yet turned into shots, kept while you look at other screens
@@ -98,7 +99,7 @@ function drawStrip() {
   if (!v.shots.length) return fill(cur.strip);
   const fixes = new Set(v.report.notes.filter((n) => n.level === "fix" && n.shot !== null).map((n) => n.shot));
   fill(cur.strip, h("ol", { class: "strip", "aria-label": "Shots in order, as wide as they are long" }, v.shots.map((s, i) => {
-    const pic = v.pictures[i];
+    const pic = v.pictures[i] || (s.stage?.look && { url: s.stage.look });
     return h("li", { style: { "--w": Math.max(1.2, s.seconds) } },
       h("button", { type: "button", class: `cell${fixes.has(i) ? " fix" : ""}${s.cost === "free" ? "" : ` ${s.cost}`}`, "aria-pressed": String(i === cur.shot), onclick: () => pick(i),
         "aria-label": `Shot ${i + 1}, ${s.kind_name}, ${s.seconds.toFixed(1)} seconds${fixes.has(i) ? ", needs a fix" : ""}` },
@@ -131,8 +132,16 @@ function drawSide() {
   const s = v.shots[cur.shot];
   if (!s) return fill(cur.side);
   const cam = s.camera?.name;
-  return fill(cur.side, frame(s, v.style, v.pictures[cur.shot]),
+  return fill(cur.side, frame(s, v.style, v.pictures[cur.shot] || stagePicture(s)),
     h("p", { class: "side-note" }, `Shot ${cur.shot + 1}, a rough idea`, cam && `, ${cam.toLowerCase()}`));
+}
+
+/** The newest thing drawn in 3D for exactly these choices. */
+function stagePicture(s) {
+  const at = s.stage?.kind === "set" && s.stage;
+  if (!at) return null;
+  const clip = at.full || at.preview;
+  return clip ? { url: clip, clip: true } : at.look ? { url: at.look } : null;
 }
 
 function trouble() {
@@ -233,7 +242,7 @@ function action() {
       `${take ? "Make it again" : own ? "Make the video" : "Make a draft"}`, h("span", { class: "price" }, "Free"));
     if (take && !take.old && !take.stand_in) return bar(take.silent ? "It has no sound yet. Add music here, or your voice later." : "Watch it once with sound and once without.", make, next("Next: finish", "finish"));
     if (take && !take.old) return bar("This is a draft with a stand-in for you. Add your clip to make the real one.", make);
-    return bar(take ? "The script changed after this was made." : own ? "Made on this PC. Nothing is uploaded." : "No clip yet, so a plain figure stands in for you.", make);
+    return bar(take ? "The script changed after this was made." : v3d().length ? v.stage_note : own ? "Made on this PC. Nothing is uploaded." : "No clip yet, so a plain figure stands in for you.", make);
   }
   const take = currentTake();
   if (!take) return bar("There's no finished video yet.", next("Go to preview", "preview"));
@@ -423,10 +432,13 @@ function shots() {
     h("p", { class: "lead" }, drawn() ? "The director picked what people see and how the camera moves, from what's ready on this PC. Change anything you like." : "For each shot, choose what people see and how the camera moves.", !o.camera_renders && " Camera moves are notes for filming here. The editor adds its own closer and wider views between shots."),
     drawn() && lead?.state === "ready" && h("div", { class: "way" }, h("p", {}, "Want a second opinion? Opus can go over every shot and plan it again. It replaces your own changes."),
       h("button", { type: "button", onclick: (e) => run("direct", {}, e.currentTarget) }, "Ask the lead director", h("span", { class: "price" }, "On your plan"))),
+    drawn() && v3d().length > 0 && h("section", { class: "block stage-size" }, qualityField(o.stage, cur.view.settings.stage_quality, (stage_quality) => change("", { method: "PATCH", body: { settings: { stage_quality } } }).then((ok) => ok && render())),
+      h("p", { class: "hint" }, cur.view.stage_note)),
     h("div", { class: "plan" }, cur.script.beats.map((b, i) => planRow(b, i))),
   ];
 }
 
+const v3d = () => cur.view.shots.filter((s) => s.stage?.kind === "set");
 const EMPTY_TOP = "The top half is empty in this shot. A word card would fill it, free.";
 
 function planRow(b, i) {
@@ -457,11 +469,13 @@ function planRow(b, i) {
       s.why && h("p", { class: "why" }, s.why, s.layers?.length ? ` With ${s.layers.join(" and ").toLowerCase()} on top.` : "", s.worker && ` Made by ${WHO[s.worker] || s.worker}.`),
       only ? h("p", {}, "This look shows only you, so there's no picture to choose.") : choices("What people see", `tool-${i}`, o.tools.map((t) => (t.id === chosen ? { ...t, off: "" } : t)), chosen, (tool) => set({ tool })),
       animated && motionFields(b, saveSoon),
+      s.stage?.kind === "set" && setFields(s, i, o.stage, set, (what, button) => run("stage", { shot: i, what }, button)),
+      s.stage?.kind === "guide" && guideFields(s, i, o.stage, set),
       s.needs_file && s.waiting && h("p", { class: "aside" }, "Add your file for this shot in the Pictures step."),
-      !only && s.tool !== "face" && h("div", { class: "pair" }, field("What's in the picture", tied(b, inPicture, { rows: 2 }), "Name the things in it and where the light comes from."),
+      !only && s.tool !== "face" && s.tool !== "blender" && h("div", { class: "pair" }, field("What's in the picture", tied(b, inPicture, { rows: 2 }), "Name the things in it and where the light comes from."),
         b.visual && field("What it proves", tied(b, "claim", { rows: 2 }))),
       field("Where the fact comes from", tied(b, "source"), "Only if this shot shows a number or a proof, for example: Reuters, 2026."),
-      h("fieldset", { class: "choices" }, h("legend", {}, "Camera move"), h("div", { class: "moves" }, o.camera.map((c) =>
+      h("fieldset", { class: "choices" }, h("legend", {}, "Camera move"), h("div", { class: "moves" }, (s.tool === "blender" ? o.stage.moves : o.camera).map((c) =>
         h("label", { class: "move" }, h("input", { type: "radio", name: `move-${i}`, value: c.id, checked: c.id === s.camera.move, onchange: () => set({ move: c.id }) }), moveDemo(c.id), h("strong", {}, c.name), h("span", {}, c.about))))),
       o.transitions.length > 0 && i < v.shots.length - 1 && field("How it changes to the next shot", select(o.transitions, s.transition, (transition) => set({ transition }))),
       !drawn() && field("Note for filming", tied(b, "shot"), "MCU means from the chest up."),
@@ -506,7 +520,7 @@ function pictures() {
     own.length > 0 && h("details", { class: "block own", open: missing }, h("summary", {}, missing ? "Your accounts for pictures" : "Gemini and ChatGPT are connected"),
       h("p", {}, "Pictures made here cost no extra money. They count toward your plan's limits."),
       h("ul", { class: "tools accounts" }, own.map(accountRow))),
-    drawn() ? h("section", { class: "block" }, h("p", {}, "Word cards and drawn scenes are made with the video, free. Only pictures from a service, or from you, are added here."),
+    drawn() ? h("section", { class: "block" }, h("p", {}, "Word cards, drawn scenes and 3D sets are made with the video, free. Only pictures from a service, or from you, are added here."),
       v.shots.some((s) => s.cost !== "free") && h("div", { class: "pair" }, look()))
       : h("section", { class: "block" },
         choices("Who makes them", "provider", [

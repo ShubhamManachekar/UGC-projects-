@@ -9,7 +9,7 @@ from pathlib import Path
 
 from ..direction.models import Beat, BeatKind, DirectedScript, shows_number
 from ..motion.models import MotionScene
-from . import beatsync
+from . import beatsync, stage_pick
 from .plan import Camera, Layer, PlannedShot, ShotPlan
 from .tools import TOOLS, resolve, tool_status
 
@@ -32,7 +32,7 @@ ITEM_MOVES = ("pan_left", "tilt_up", "pan_right", "push_in")
 ALT_MOVES = ("push_in", "pan_left", "pan_right", "tilt_up", "pull_out", "tilt_down")
 
 # Which crew member makes each kind of asset (see director/crew.py ROUTES).
-MAKER = {"card": "haiku", "three": "sonnet", "manim": "sonnet", "gemini_image": "gemini",
+MAKER = {"card": "haiku", "blender": "sonnet", "three": "sonnet", "manim": "sonnet", "gemini_image": "gemini",
          "antigravity_image": "gemini", "openai_image": "chatgpt", "codex_image": "chatgpt",
          "omni_clip": "gemini"}
 
@@ -187,6 +187,8 @@ def choose_camera(beat: Beat, tool: str, has_overlay: bool, n_item: int, prev: s
 def technique_for(tool: str, spec: MotionScene | None, cam: Camera) -> tuple[str, str]:
     if tool == "three" and spec:
         return THREE_NAMES.get(spec.kind, ("3D scene", ""))
+    if tool == "blender":
+        return stage_pick.technique(cam)
     if tool == "manim" and spec:
         return MANIM_NAMES.get(spec.kind, ("Animated diagram", ""))
     name = MOVE_NAMES[cam.move]
@@ -231,6 +233,10 @@ def plan_shots(script: DirectedScript, *, footage: dict[str, str] | None = None,
         end = starts[i + 1] if i + 1 < len(starts) else total
         length = end - start
         want, why = wanted_tool(beat, footage)
+        stage = stage_pick.scene_for(beat, want, status, genre, i, len(script.beats), prev_move,
+                                     shots[-1].base.stage if shots else None)
+        if stage:
+            want, why = "blender", stage_pick.why(stage)
         files = picture_layers(beat.broll)
         source = files[0] if files else footage.get(want, "")
         tool, swapped = resolve(want, status, has_source=bool(source))
@@ -239,13 +245,17 @@ def plan_shots(script: DirectedScript, *, footage: dict[str, str] | None = None,
         spec = motion_for(tool, beat, width, height, length) if tool in ("three", "manim") else None
         base = Layer(tool=tool, text=beat.on_screen or beat.vo,
                      prompt="" if files else beat.broll,
-                     source=source if TOOLS[tool].needs_source else "", motion=spec)
+                     source=source if TOOLS[tool].needs_source else "", motion=spec,
+                     stage=stage if tool == "blender" else None)
         layers = [base]
         if tool == "picture":
             layers += [Layer(tool="picture", role="foreground", source=f, depth=min(float(d), 4.0))
                        for d, f in enumerate(files[1:], start=1)]
         n = first_number(beat.on_screen)
-        if (n is not None and tool not in ("manim", "three") and status.get("manim") is None):
+        guide = stage_pick.guide_for(beat, tool, status)
+        if guide:                               # the words name the mascot, so it joins the picture
+            layers.append(guide)
+        if (n is not None and not guide and tool not in ("manim", "three", "blender") and status.get("manim") is None):
             layers.append(Layer(tool="manim", role="overlay", box=(0.10, 0.02, 0.80),
                                 # over a picture the headline above keeps the claim's words
                                 motion=MotionScene(renderer="manim", kind="counter", values=[n],
@@ -253,6 +263,8 @@ def plan_shots(script: DirectedScript, *, footage: dict[str, str] | None = None,
                                                    duration_sec=round(length + 0.6, 2))))
         cam = choose_camera(beat, tool, len(layers) > 1, items.index(i) if i in items else 0,
                             prev_move)
+        if tool == "blender":
+            cam = stage_pick.camera_of(layers[0].stage)
         prev_move = cam.move
         tech, note = technique_for(tool, spec, cam)
         nxt = script.beats[i + 1] if i + 1 < len(script.beats) else None
@@ -293,12 +305,17 @@ def enforce(plan: ShotPlan, status: dict[str, str | None] | None = None) -> Shot
                     continue
                 plan.notes.append(f"Shot {shot.index + 1}: {swapped}; used {tool}.")
                 shot.fallback_from = shot.fallback_from or layer.tool
-                layer = layer.model_copy(update={"tool": tool})
+                layer = layer.model_copy(update={"tool": tool, "stage": None})
                 if tool in ("three", "manim") and (layer.motion is None or
                                                    layer.motion.renderer != tool):
                     spec = layer.motion or MotionScene(renderer=tool, kind="steps",
                                                        labels=[layer.text or " "])
                     layer = layer.model_copy(update={"motion": convert_scene(spec, tool, layer.text)})
+            if tool == "blender":               # one camera for both: the set's own move decides
+                layer = layer.model_copy(update={"stage": stage_pick.with_move(layer.stage, shot.camera)})
+                shot.camera = stage_pick.camera_of(layer.stage)
+            elif tool == "mascot":
+                layer = layer.model_copy(update={"stage": stage_pick.with_move(layer.stage, None)})
             kept.append(layer)
         shot.layers = kept
         relabel(shot)

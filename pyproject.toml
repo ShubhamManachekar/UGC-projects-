@@ -21,6 +21,9 @@ dependencies = [
   "google-api-python-client>=2.120",
   "google-auth-oauthlib>=1.2",
   "tenacity>=8.2",
+  # The mascot laid over a picture (ugc.stage3d.cutout).
+  "numpy>=1.26",
+  "pillow>=10.0",
 ]
 
 [project.optional-dependencies]
@@ -40,8 +43,11 @@ ugc = "ugc.cli:app"
 where = ["src"]
 
 [tool.setuptools.package-data]
-ugc = ["motion/js/*.mjs", "motion/js/package.json", "app/static/*", "app/static/fonts/*"]
+ugc = ["motion/js/*.mjs", "motion/js/package.json", "app/static/*", "app/static/fonts/*",
+       "stage3d/scene/*.py", "stage3d/scene/*.md", "stage3d/scene/rig/*.py", "stage3d/scene/sets/*.py"]
 
 [tool.ruff]
 line-length = 100
 target-version = "py310"
+# Copied as it is from the channel's mascot folder, so a new version can be dropped in.
+extend-exclude = ["src/ugc/stage3d/scene/rig"]
