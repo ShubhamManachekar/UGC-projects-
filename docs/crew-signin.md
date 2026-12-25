@@ -1,0 +1,47 @@
+# Running the crew on your own sign-ins
+
+The crew is one lead and four workers. Opus leads: it writes or rewrites the shot plan, checks every
+worker's answer and can send it back once (`max_redos`). The workers take the jobs that suit them:
+
+| member | jobs, best first | runs through (sign-in) | uses up |
+|---|---|---|---|
+| opus | shot plan, checking answers | Claude Code, `claude -p --model opus` | your Claude plan's usage limits |
+| sonnet | script, motion scenes, frame checks | Claude Code, `--model sonnet` | your Claude plan's usage limits |
+| haiku | card words, captions, hashtags | Claude Code, `--model haiku` | your Claude plan's usage limits |
+| gemini | picture prompts, fact checks, blind reviews | Google Antigravity CLI, `agy -p` | your Google AI plan's Antigravity limits |
+| chatgpt | alternative scripts, blind reviews, motion scenes | OpenAI Codex CLI, `codex exec` | your ChatGPT plan's Codex limits |
+
+Routes live in `ROUTES` in `src/ugc/director/crew.py`. When a member isn't installed, isn't signed
+in or is switched off, its job goes to the next member on the route, and when nobody can do it the
+run carries on without it and says so.
+
+## What each provider allows (checked December 2026)
+- **Claude:** Anthropic lets you sign in to the unmodified Claude Code program with your own Claude
+  plan, and its usage limits assume ordinary individual use. Third-party apps may not use a
+  Claude.ai login themselves, so this project never touches your Claude login: it starts Claude
+  Code on your PC and Claude Code uses its own sign-in. `--bare` is not used because bare mode
+  ignores the sign-in. If `ANTHROPIC_API_KEY` is set, it is removed from Claude Code's environment
+  so the run uses your plan and not per-token billing (set `prefer: api` to bill the key instead).
+- **ChatGPT:** `codex exec` reuses the sign-in from `codex` and draws on your plan's Codex limits.
+  OpenAI recommends API keys for automation and says the ChatGPT sign-in must never be used on
+  public or shared runners, and that `~/.codex/auth.json` should be treated like a password. Run it
+  only on your own PC. `OPENAI_API_KEY` and `CODEX_API_KEY` are removed from its environment.
+- **Gemini:** `agy -p` (headless mode) uses the sign-in cached by an interactive `agy` session and
+  exits with an error if there is none. With `GEMINI_API_KEY` and `modelProvider: gemini` in its
+  settings it bills the key instead. Antigravity's headless mode takes and returns text only, so it
+  writes picture prompts; the pictures themselves still come from a picture tool.
+
+Pictures through your ChatGPT or Gemini sign-in (`codex_image`, `antigravity_image`) are slots for
+now: neither command-line tool makes pictures in a scriptable way that was confirmed, so those shots
+fall back to the Gemini or OpenAI picture APIs (paid, key or Google sign-in) or to a free card.
+
+## Switching it on
+1. Install and sign in to each tool on the PC: `claude` (then `/login`), `codex` (sign in with
+   ChatGPT), `agy` (Continue with Google). `agy login --status` should exit 0.
+2. In `config/providers.yaml` set `crew_signin.enabled: true` (or set `UGC_SIGNIN_CREW=1`).
+3. `ugc crew-status` shows how each member will run and what it uses up.
+4. `ugc plan-shots script.yaml --crew` lets the lead rewrite the plan and the workers fill in
+   picture prompts and card words.
+
+It ships switched off because whether each tool can be scripted on the PC is still being tested.
+The tests use stand-in programs that answer the way each tool documents; no real run is claimed.

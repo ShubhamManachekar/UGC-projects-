@@ -29,6 +29,8 @@ captions = ["faster-whisper>=1.0"]
 # Google sign-in (OAuth via Application Default Credentials) instead of GEMINI_API_KEY.
 google = ["google-auth>=2.0"]
 motion = ["manim>=0.19"]
+# Beat tracking for cuts on the beat (reel 21). ISC licence; the built-in tracker works without it.
+beats = ["librosa>=0.10"]
 dev = ["pytest>=8.0", "ruff>=0.4"]
 
 [project.scripts]

@@ -377,5 +377,72 @@ def quality_rules() -> None:
     console.print(table)
 
 
+@app.command("plan-shots")
+def plan_shots_cmd(
+    script: str = typer.Argument(..., help="Directed script (.json/.yaml)."),
+    music: str | None = typer.Option(None, help="Your own or free-licensed track; cuts snap to its beat."),
+    speaker: str | None = typer.Option(None, help="Talking-head footage the speaker shots cut from."),
+    screen: str | None = typer.Option(None, help="Screen recording for proof shots."),
+    crew: bool = typer.Option(False, help="Let the crew lead (Opus) rewrite the plan; workers fill in prompts."),
+    out: str = typer.Option("content/shot_plan.json", help="Where to save the plan (JSON)."),
+    render: str | None = typer.Option(None, help="Also render the plan to this .mp4."),
+    width: int = 1080,
+    height: int = 1920,
+) -> None:
+    """The director picks a tool, layers and a camera move for every shot, from what runs here."""
+    from .direction.writer import load_outline
+    from .director import plan_shots, render_plan
+    from .director.checks import check_plan
+
+    s = load_outline(script)
+    footage = {"speaker": speaker or "", "screen": screen or ""}
+    log: list[str] = []
+    if crew:
+        from .director.crew import Crew
+        from .director.lead import direct
+
+        plan, log = direct(s, Crew(), music=music, footage=footage, width=width, height=height)
+    else:
+        plan = plan_shots(s, music=music, footage=footage, width=width, height=height)
+    table = Table("#", "time", "tool (layers)", "camera", "into next", "technique", "made by")
+    for sh in plan.shots:
+        tools = " + ".join(layer.tool for layer in sh.layers)
+        table.add_row(str(sh.index + 1), f"{sh.start:.2f}-{sh.end:.2f}", tools,
+                      f"{sh.camera.move} {sh.camera.strength:.2f}", sh.transition, sh.technique,
+                      sh.worker or "-")
+    console.print(table)
+    for note in [*plan.notes, *log]:
+        console.print(f"- {note}", markup=False)
+    for r in check_plan(plan):
+        console.print(f"{r.id} {r.status}: {r.detail}", markup=False)
+    console.print(f"Saved {plan.save(out)}")
+    if render:
+        console.print(f"Rendered {render_plan(plan, render)}")
+
+
+@app.command("render-shots")
+def render_shots_cmd(plan: str, out: str = "content/shots.mp4") -> None:
+    """Render a shot plan (JSON) to an mp4. Tools that can't run here fall back to free ones."""
+    from .director import ShotPlan, render_plan
+
+    console.print(f"Rendered {render_plan(ShotPlan.load(plan), out)}")
+
+
+@app.command("crew-status")
+def crew_status_cmd() -> None:
+    """Who is in the crew, how each member runs here (sign-in or key), and what it uses up."""
+    from .director import tool_status
+    from .director.crew import Crew
+
+    table = Table("member", "runs via", "uses", "why not")
+    for name, row in Crew().status().items():
+        table.add_row(name, row["backend"] or "-", row["uses"] or "-", row["why_not"] or "")
+    console.print(table)
+    tools = Table("visual tool", "ready")
+    for name, why in tool_status().items():
+        tools.add_row(name, "[green]yes[/green]" if why is None else f"[red]{why}[/red]")
+    console.print(tools)
+
+
 if __name__ == "__main__":
     app()

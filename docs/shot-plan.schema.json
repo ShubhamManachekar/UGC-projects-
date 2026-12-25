@@ -1,0 +1,412 @@
+{
+  "$defs": {
+    "Camera": {
+      "properties": {
+        "move": {
+          "default": "static",
+          "enum": [
+            "static",
+            "push_in",
+            "pull_out",
+            "pan_left",
+            "pan_right",
+            "tilt_up",
+            "tilt_down",
+            "orbit",
+            "parallax",
+            "handheld"
+          ],
+          "title": "Move",
+          "type": "string"
+        },
+        "strength": {
+          "default": 0.12,
+          "maximum": 0.6,
+          "minimum": 0.0,
+          "title": "Strength",
+          "type": "number"
+        },
+        "ease": {
+          "default": "ease_in_out",
+          "enum": [
+            "linear",
+            "ease_in",
+            "ease_out",
+            "ease_in_out"
+          ],
+          "title": "Ease",
+          "type": "string"
+        },
+        "start": {
+          "default": 0.0,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Start",
+          "type": "number"
+        },
+        "end": {
+          "default": 1.0,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "End",
+          "type": "number"
+        },
+        "shake_px": {
+          "default": 0.0,
+          "maximum": 40.0,
+          "minimum": 0.0,
+          "title": "Shake Px",
+          "type": "number"
+        }
+      },
+      "title": "Camera",
+      "type": "object"
+    },
+    "Layer": {
+      "properties": {
+        "tool": {
+          "title": "Tool",
+          "type": "string"
+        },
+        "role": {
+          "default": "base",
+          "enum": [
+            "base",
+            "overlay",
+            "foreground"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "text": {
+          "default": "",
+          "title": "Text",
+          "type": "string"
+        },
+        "prompt": {
+          "default": "",
+          "title": "Prompt",
+          "type": "string"
+        },
+        "source": {
+          "default": "",
+          "title": "Source",
+          "type": "string"
+        },
+        "motion": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MotionScene"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "box": {
+          "default": [
+            0.08,
+            0.3,
+            0.84
+          ],
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Box",
+          "type": "array"
+        },
+        "key_background": {
+          "default": true,
+          "title": "Key Background",
+          "type": "boolean"
+        },
+        "depth": {
+          "default": 1.0,
+          "maximum": 4.0,
+          "minimum": 0.0,
+          "title": "Depth",
+          "type": "number"
+        }
+      },
+      "required": [
+        "tool"
+      ],
+      "title": "Layer",
+      "type": "object"
+    },
+    "MotionPalette": {
+      "properties": {
+        "bg": {
+          "default": "#11131a",
+          "title": "Bg",
+          "type": "string"
+        },
+        "ink": {
+          "default": "#f4f1ea",
+          "title": "Ink",
+          "type": "string"
+        },
+        "accent": {
+          "default": "#ff5a36",
+          "title": "Accent",
+          "type": "string"
+        }
+      },
+      "title": "MotionPalette",
+      "type": "object"
+    },
+    "MotionScene": {
+      "description": "One scene. `values` and `labels` feed charts, counters and step diagrams.",
+      "properties": {
+        "renderer": {
+          "enum": [
+            "three",
+            "manim"
+          ],
+          "title": "Renderer",
+          "type": "string"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "title": {
+          "default": "",
+          "title": "Title",
+          "type": "string"
+        },
+        "subtitle": {
+          "default": "",
+          "title": "Subtitle",
+          "type": "string"
+        },
+        "values": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Values",
+          "type": "array"
+        },
+        "labels": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Labels",
+          "type": "array"
+        },
+        "duration_sec": {
+          "default": 4.0,
+          "title": "Duration Sec",
+          "type": "number"
+        },
+        "width": {
+          "default": 1080,
+          "title": "Width",
+          "type": "integer"
+        },
+        "height": {
+          "default": 1920,
+          "title": "Height",
+          "type": "integer"
+        },
+        "fps": {
+          "default": 30,
+          "title": "Fps",
+          "type": "integer"
+        },
+        "palette": {
+          "$ref": "#/$defs/MotionPalette"
+        }
+      },
+      "required": [
+        "renderer",
+        "kind"
+      ],
+      "title": "MotionScene",
+      "type": "object"
+    },
+    "PlannedShot": {
+      "properties": {
+        "index": {
+          "title": "Index",
+          "type": "integer"
+        },
+        "beat": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Beat"
+        },
+        "start": {
+          "title": "Start",
+          "type": "number"
+        },
+        "end": {
+          "title": "End",
+          "type": "number"
+        },
+        "layers": {
+          "items": {
+            "$ref": "#/$defs/Layer"
+          },
+          "title": "Layers",
+          "type": "array"
+        },
+        "camera": {
+          "$ref": "#/$defs/Camera"
+        },
+        "transition": {
+          "default": "cut",
+          "enum": [
+            "cut",
+            "wipe",
+            "light_sweep",
+            "whip",
+            "fade"
+          ],
+          "title": "Transition",
+          "type": "string"
+        },
+        "transition_sec": {
+          "default": 0.0,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Transition Sec",
+          "type": "number"
+        },
+        "technique": {
+          "default": "",
+          "title": "Technique",
+          "type": "string"
+        },
+        "technique_note": {
+          "default": "",
+          "title": "Technique Note",
+          "type": "string"
+        },
+        "step": {
+          "default": "",
+          "title": "Step",
+          "type": "string"
+        },
+        "worker": {
+          "default": "",
+          "title": "Worker",
+          "type": "string"
+        },
+        "reason": {
+          "default": "",
+          "title": "Reason",
+          "type": "string"
+        },
+        "fallback_from": {
+          "default": "",
+          "title": "Fallback From",
+          "type": "string"
+        }
+      },
+      "required": [
+        "index",
+        "start",
+        "end",
+        "layers"
+      ],
+      "title": "PlannedShot",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "version": {
+      "default": "1",
+      "title": "Version",
+      "type": "string"
+    },
+    "title": {
+      "default": "",
+      "title": "Title",
+      "type": "string"
+    },
+    "width": {
+      "default": 1080,
+      "title": "Width",
+      "type": "integer"
+    },
+    "height": {
+      "default": 1920,
+      "title": "Height",
+      "type": "integer"
+    },
+    "fps": {
+      "default": 30,
+      "title": "Fps",
+      "type": "integer"
+    },
+    "music": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Music"
+    },
+    "bpm": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Bpm"
+    },
+    "beats": {
+      "items": {
+        "type": "number"
+      },
+      "title": "Beats",
+      "type": "array"
+    },
+    "shots": {
+      "items": {
+        "$ref": "#/$defs/PlannedShot"
+      },
+      "title": "Shots",
+      "type": "array"
+    },
+    "notes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Notes",
+      "type": "array"
+    }
+  },
+  "required": [
+    "shots"
+  ],
+  "title": "ShotPlan",
+  "type": "object"
+}

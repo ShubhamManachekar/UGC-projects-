@@ -45,6 +45,7 @@ visuals/ (+ motion/) ─▶ editor/ ─▶ out/<name>/final.mp4 + openfilm/ + ca
 | `studio/` | The crew: Claude client (`llm.py`), role prompts (`roles.py`), frame and audio inspectors (`inspect.py`), the director loop (`crew.py`). |
 | `visuals/` | Pictures and clips for an edit: free local cards, or Gemini and OpenAI when configured. |
 | `motion/` | Scenes drawn in code: `three.py` + `js/three_scene.mjs` (Three.js 3D, no browser), `manim_scenes.py` (numbers, charts, step diagrams). A beat with `visual: motion` gets one in b-roll. |
+| `director/` | The shot plan (`plan.py`, JSON, docs/shot-plan.md), the tool list with availability and fallbacks (`tools.py`), camera moves as ffmpeg filters (`camera.py`), the rule-based director (`planner.py`), beat snapping (`beatsync.py`), the renderer with layers, technique cards and transitions (`render.py`), the crew on sign-ins (`crew.py`) and the lead's pass (`lead.py`). |
 | `editor/` | Local editing: `media.py` (ffmpeg and ffprobe helpers), `timeline.py`, `captions.py`, `render.py`, `sfx.py`, `beats.py`, `lyric_video.py`, `openfilm_export.py`, `package.py` (post files). `edit()` in `__init__.py` ties them together. |
 | `quality/` | `rules.py` holds the rule list and the text given to agents and docs; `checks.py` measures the measured rules. `docs/quality-rules.md` is generated from it. |
 

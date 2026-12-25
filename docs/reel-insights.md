@@ -226,6 +226,40 @@ adjectives removed and the look's techniques added (off by default). Rule Q35 (m
 script whose b-roll notes say "realistic", "cinematic", "4K" and the like, and the writer is told
 to describe what glows, what reflects and where the light comes from.
 
+## 20. Name each upgrade and wipe between before and after (ali.builds.things)
+**What it shows:** a ship race on a toy ocean that gets better one named technique at a time:
+"Gerstner Waves: turn a blue sheet into an ocean", "Cloth Simulation: fills the sails", "Voronoi
+Fracture: breaks a ship into planks". A bright vertical line sweeps across the frame, with the old
+version on one side and the new on the other, and the race position and speed stay on screen as a
+small running readout. (I watched about 30 seconds across five moments: three named techniques, the
+wipe line and the storm scene. The caption promises twelve such words; I didn't see all twelve.)
+**In the repo:** every shot in a shot plan carries a `technique` name and a one-line
+`technique_note`, drawn as a small card in the safe zone. A `wipe` transition draws the bright line
+and reveals the next shot behind it; the director puts it before the payoff, where a before and
+after belongs. Rule Q36 (measured) fails a plan whose shots have no precise technique name, or a
+vague one like "cinematic".
+
+## 21. Cut on the beat that librosa finds (itsreggiejr_)
+**What it shows:** a beat-detection timeline: `librosa beat_track + onset_detect` finds the beats
+(120 BPM, kick, snare and hat marked), the strongest sections are picked ("the hook, 0:00 to 0:03",
+"No. 8") and every picture change lands on a found beat. Captions appear a word at a time.
+(I watched about 15 seconds: the opening and the timeline sections.)
+**In the repo:** `ugc.director.beatsync` uses librosa when installed (`pip install -e '.[beats]'`,
+ISC licence, free) and the built-in tracker otherwise; the director snaps every cut to the nearest
+beat within 0.35 s while keeping cuts at least 0.6 s apart. Rule Q6 is now measured on the shot plan
+as well as on the edit.
+
+## 22. One scene improves step by step (twentyai.xyz)
+**What it shows:** a temple on a cliff that starts as smooth lumps and gets one technique per step:
+"STEP 01/09 Signed distance fields: smooth lumps become rocky cliffs", then more detail, then
+"STEP 04/09 World dressing: lamps, flags and people". Each step has a dark rounded card with the
+step number, a segmented bar, the technique's name and one plain line; a diagonal band of light
+sweeps across to bring in the next step while the camera keeps a slow move on the same subject.
+(I watched about 15 seconds: steps 1 to 4 of 9.)
+**In the repo:** list items get a `step` card (STEP 02/05 with a segmented bar) above the technique
+name, and consecutive steps join with a `light_sweep` transition, a diagonal light band. The camera
+never sits still on a step (rule Q37).
+
 ## Two repositories studied (both MIT)
 **aslanzubairaev/reels-factory:** a desktop studio plus Claude Code agents that take an idea to a
 recorded reel: trend → script as JSON parts (90 s cap) validated by a script → backgrounds (HTML
@@ -261,3 +295,6 @@ if you want one installed, it gets scanned first.
 - Script gate, visual = proof, hook checklist, AI-tell lint, caption zones, post files (two repos).
 - Reveal, contrast, number, proof; sourced claims; progress bar with flags (reel 18).
 - Named looks instead of "realistic" in picture prompts and b-roll notes (reel 19).
+- A director that picks the tool, layers, camera move and transition for every shot, from what
+  runs on the machine; named techniques, wipe and light-sweep transitions, step cards, cuts on the
+  beat with librosa, and a crew of Opus with Sonnet, Haiku, Gemini and ChatGPT workers (reels 20 to 22).

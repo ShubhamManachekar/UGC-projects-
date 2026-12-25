@@ -97,6 +97,12 @@ RULES: list[Rule] = [
     Rule("Q35", "Name the look, not the adjective", "measured", "script",
          "B-roll notes and picture prompts name techniques (what glows, what reflects, where the "
          "light comes from) instead of 'realistic', 'cinematic' or 'high quality'."),
+    Rule("Q36", "Name the technique on screen", "measured", "timeline",
+         "Every shot that shows a technique carries its precise name and one plain line on what "
+         "it does ('Gerstner waves: turn a blue sheet into an ocean'), never a vague word."),
+    Rule("Q37", "The camera keeps moving, and differently", "measured", "timeline",
+         "No camera move repeats on three shots in a row, and at most a third of shots are "
+         "locked off; every move eases in and out."),
 ]
 BY_ID = {r.id: r for r in RULES}
 

@@ -1,0 +1,23 @@
+# A short demo for the director: it picks a tool, layers and a camera move for each beat.
+# ugc plan-shots examples/director_demo.yaml --music my_beat.mp3 --render out/preview.mp4
+title: Why your edits feel slow
+template: talking_head
+beats:
+  - kind: hook
+    vo: Your edit is slow because nothing moves.
+    on_screen: Nothing moves
+  - kind: item
+    vo: First, push the camera in on the point.
+    on_screen: Push in on the point
+  - kind: item
+    vo: Second, give flat pictures two layers.
+    on_screen: 2 layers, not 1
+  - kind: item
+    vo: Third, cut on the beat, not between it.
+    on_screen: Cut on the beat
+  - kind: payoff
+    vo: Same story, now it moves.
+    on_screen: Now it moves
+  - kind: cta
+    vo: Follow for the next one.
+    on_screen: Follow for part two
