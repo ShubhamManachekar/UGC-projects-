@@ -59,6 +59,12 @@ def doctor() -> None:
     for name, how in status().items():
         signin.add_row(name, how)
     console.print(signin)
+    from .motion import availability
+
+    motion = Table("motion renderer", "ready")
+    for name, reason in availability().items():
+        motion.add_row(name, "[green]yes[/green]" if reason is None else f"[red]{reason}[/red]")
+    console.print(motion)
 
 
 @app.command()
@@ -315,6 +321,32 @@ def lyric_video(
     if res.credit:
         console.print(f"Put this in the caption too: Music: {res.credit}", style="yellow", markup=False)
     console.print(f"[green]Video[/green] {res.video}")
+
+
+@app.command()
+def motion(
+    renderer: str = typer.Option(..., help="three (3D drawn in code) or manim (numbers, charts, steps)"),
+    kind: str = typer.Option(..., help="three: windows | debris | bars; manim: counter | bars | steps"),
+    title: str = "",
+    subtitle: str = "",
+    values: str = typer.Option("", help="comma-separated numbers, e.g. 3,5,2,8"),
+    labels: str = typer.Option("", help="comma-separated labels, e.g. Mon,Tue,Wed"),
+    seconds: float = 4.0,
+    wide: bool = typer.Option(False, help="1280x720 instead of vertical 1080x1920"),
+    out: str = "out/motion.mp4",
+) -> None:
+    """Render one motion scene drawn in code (free, local), then check it was delivered as asked."""
+    from .motion import MotionScene, render_motion
+    from .quality import check_delivery
+
+    w, h = (1280, 720) if wide else (1080, 1920)
+    scene = MotionScene(renderer=renderer, kind=kind, title=title, subtitle=subtitle,
+                        values=[float(v) for v in values.split(",") if v.strip()],
+                        labels=[s.strip() for s in labels.split(",") if s.strip()],
+                        duration_sec=seconds, width=w, height=h)
+    path = render_motion(scene, out)
+    result = check_delivery(path, target_sec=seconds, size=(w, h))[0]
+    console.print(f"[green]{path}[/green]  {result.id} {result.status}: {result.detail}", markup=True)
 
 
 @app.command("validate-script")

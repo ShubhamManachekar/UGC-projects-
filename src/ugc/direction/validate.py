@@ -13,7 +13,7 @@ from .humanize import find_tells
 from .models import DirectedScript
 
 MAX_TOTAL_SEC = 90
-VISUALS = ("face", "screen", "slide", "photo", "clip")
+VISUALS = ("face", "screen", "slide", "motion", "photo", "clip")
 AI_VISUALS = ("photo", "clip")
 _NUMBER = re.compile(r"\d")
 
@@ -42,6 +42,14 @@ def validate_script(script: DirectedScript, *, max_total_sec: int = MAX_TOTAL_SE
         if b.visual and b.visual != "face" and not (b.claim and b.visual_proof):
             out.append(Problem(level="error", beat=i,
                                message="A visual must prove something: fill in claim and visual_proof."))
+        if b.visual == "motion":
+            if b.motion is None:
+                out.append(Problem(level="error", beat=i,
+                                   message="A motion visual needs a scene: renderer, kind and title."))
+            elif b.motion.kind not in b.motion.kinds():
+                out.append(Problem(level="error", beat=i,
+                                   message=f"{b.motion.renderer} has no scene {b.motion.kind!r}; use "
+                                           f"one of {', '.join(b.motion.kinds())}."))
         if b.visual in AI_VISUALS:
             ai += 1
         nums = _NUMBER.findall(b.on_screen)

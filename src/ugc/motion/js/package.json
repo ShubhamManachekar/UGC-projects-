@@ -1,0 +1,10 @@
+{
+  "name": "ugc-motion-three",
+  "private": true,
+  "description": "Three.js scenes for the UGC editor, drawn in code and rendered to SVG frames without a browser.",
+  "type": "module",
+  "license": "MIT",
+  "dependencies": {
+    "three": "0.188.0"
+  }
+}

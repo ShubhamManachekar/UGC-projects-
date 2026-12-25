@@ -35,6 +35,12 @@ CRAFT_RULES = """Craft rules:
 7. Spoken words are natural speech for TTS/lip-sync: short sentences, no emojis, no hashtags.
 8. shot = camera direction (framing, move, energy), e.g. "MCU, slight push-in, leans forward".
    broll = what the top panel shows: screen recording, product close-up, logo grid, chart.
+9. visual = what fills the panel, cheapest first: face, screen, slide, motion, photo, clip.
+   Use motion for numbers, charts, steps and 3D moments, drawn in code and free:
+   motion = {"renderer": "manim", "kind": "counter | bars | steps", ...} for numbers and diagrams,
+   or {"renderer": "three", "kind": "windows | debris | bars", ...} for 3D pieces. Give it a
+   title, and values or labels from the brief only. Every visual other than face names its claim
+   and visual_proof.
 """
 
 SCHEMA = {
@@ -50,6 +56,10 @@ SCHEMA = {
             "shot": "camera direction",
             "broll": "what the panel / cutaway shows",
             "sfx": "optional: whoosh | pop | ding | ''",
+            "visual": "optional: face | screen | slide | motion | photo | clip",
+            "claim": "what this visual proves (needed unless visual is face)",
+            "visual_proof": "what the viewer sees that proves it",
+            "motion": "only for visual motion: {renderer, kind, title, values, labels}",
         }
     ],
     "caption": "post caption, 1-3 short lines",

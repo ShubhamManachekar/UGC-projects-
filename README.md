@@ -125,6 +125,28 @@ pulses with the music, and each lyric line gets its own colour. Lyrics are plain
 (`[mm:ss.xx] words`). Hindi and other Indian scripts get a font that can draw them. Only music you own,
 CC0, public domain or CC BY / BY-SA (with a credit) is accepted; anything else is refused.
 
+## Motion scenes drawn in code (Three.js and Manim)
+Free, local scenes the director can put in a beat (`visual: motion`), or you can render one:
+
+```
+ugc motion --renderer manim --kind counter --title "Saved this month" --values 1240 --labels rupees
+ugc motion --renderer three --kind windows --title "Too many tabs" --out out/tabs.mp4
+```
+
+- **Three.js** (`three`): `windows` (pop-ups piling up), `debris` (bits flying off a card), `bars`
+  (3D bars with an orbiting camera). Drawn without a browser: three's Projector flattens the scene,
+  each frame is written as SVG and ffmpeg (librsvg) makes the video. Needs Node.js and, once,
+  `npm install` in `src/ugc/motion/js`.
+- **Manim** (`manim`): `counter` (a number counting up), `bars` (a growing bar chart), `steps` (boxes
+  joined by arrows). `pip install -e ".[motion]"`; on Linux the Pango headers are needed to build
+  (`apt install libpango1.0-dev`). Text uses Pango, so no LaTeX is needed.
+
+In a script, a motion beat carries its scene:
+`motion: {renderer: manim, kind: bars, title: "Views by day", values: [3, 5, 2, 8, 6]}`.
+`ugc validate-script` checks the renderer has that scene; `ugc doctor` shows which renderers are ready.
+In b-roll the scene renders at 1280x720 for the panel; if a renderer isn't installed the beat gets a
+free card instead.
+
 ## Script gate and post files
 `ugc validate-script script.json --brief "..."` checks a directed script before anything is made:
 90-second cap, beat lengths, every visual (`screen`, `slide`, `photo`, `clip`) names the `claim` it
