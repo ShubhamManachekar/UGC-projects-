@@ -13,13 +13,16 @@ jobs:
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
           set +e +o pipefail
+          echo START
+          for p in 1 2 3; do gh api "repos/BtbN/FFmpeg-Builds/releases?per_page=30&page=$p" --jq '.[]|.tag_name'; done
+          T=$(for p in 1 2 3; do gh api "repos/BtbN/FFmpeg-Builds/releases?per_page=30&page=$p" --jq '.[]|.tag_name'; done | grep autobuild-2026-11 | sort | tail -1); echo "TAG $T"
+          gh api repos/BtbN/FFmpeg-Builds/releases/tags/$T --jq '.assets[]|select(.name|test("win64-gpl-shared|checksums"))|[.name,.size,.digest,.browser_download_url]|@tsv'
+          gh api repos/BtbN/FFmpeg-Builds/git/ref/tags/$T --jq .object.sha
           mkdir -p /d/t && cd /d/t
-          T=$(gh api repos/GyanD/codexffmpeg/releases/latest --jq .tag_name)
-          gh release download "$T" -R GyanD/codexffmpeg -p '*essentials_build.7z' -p '*full_build.7z'
-          for f in *.7z; do 7z x -y "$f" >/dev/null; done
-          B=$(gh api 'repos/BtbN/FFmpeg-Builds/releases?per_page=30' --jq '[.[]|select(.tag_name|startswith("autobuild"))][0].tag_name')
-          gh release download "$B" -R BtbN/FFmpeg-Builds -p '*win64-gpl-shared-8*.zip' || true
-          for f in *.zip; do 7z x -y "$f" >/dev/null; done
-          ls -la; 
-          for x in */bin/ffmpeg.exe; do echo "=== $x"; ls -la $(dirname $x); ./$x -hide_banner -version | grep -o "enable-[a-z0-9]*" | tr '\n' ' '; echo; echo "SVG: $(./$x -hide_banner -decoders | grep -i svg)"; done
-          ls ffmpeg-9.1-full_build; cat ffmpeg-9.1-full_build/README.txt | head -150
+          curl -sO https://www.python.org/ftp/python/3.14.8/python-3.14.8-embed-amd64.zip; sha256sum python*.zip
+          curl -s https://www.python.org/ftp/python/3.14.8/python-3.14.8-embed-amd64.zip.spdx.json | grep -o '"checksumValue": "[0-9a-f]*"' | tail -3
+          7z l python*.zip | tail -50
+          curl -s https://nodejs.org/dist/v26.15.1/SHASUMS256.txt | grep "win-x64"
+          curl -sO https://nodejs.org/dist/v26.15.1/node-v26.15.1-win-x64.zip; sha256sum node*.zip; 7z l node*.zip | grep -E "node.exe|LICENSE$"
+          gh release download "$T" -R BtbN/FFmpeg-Builds -p '*win64-gpl-shared-8*.zip'; sha256sum ffmpeg*.zip; 7z x -y ffmpeg*.zip >/dev/null; ls -R ffmpeg*/ | grep -v "\.h$" | head -40; ./ffmpeg*/bin/ffmpeg.exe -version | head -3
+          ls /c/ProgramData/Microsoft/Windows/"Start Menu"/Programs | head -40; echo "$EDGEWEBDRIVER $CHROMEWEBDRIVER"; python -m pip --version; ls /c/hostedtoolcache/windows/Python
