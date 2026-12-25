@@ -28,6 +28,7 @@ dependencies = [
 captions = ["faster-whisper>=1.0"]
 # Google sign-in (OAuth via Application Default Credentials) instead of GEMINI_API_KEY.
 google = ["google-auth>=2.0"]
+motion = ["manim>=0.19"]
 dev = ["pytest>=8.0", "ruff>=0.4"]
 
 [project.scripts]
@@ -35,6 +36,9 @@ ugc = "ugc.cli:app"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+ugc = ["motion/js/*.mjs", "motion/js/package.json"]
 
 [tool.ruff]
 line-length = 100

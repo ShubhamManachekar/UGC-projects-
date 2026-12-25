@@ -1,0 +1,36 @@
+"""A motion scene the director can ask for: drawn in code, rendered locally, free."""
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+Renderer = Literal["three", "manim"]
+
+THREE_KINDS = ("windows", "debris", "bars")      # code-drawn 3D (reel 16 style)
+MANIM_KINDS = ("counter", "bars", "steps")       # animated numbers, charts and diagrams
+
+
+class MotionPalette(BaseModel):
+    bg: str = "#11131a"
+    ink: str = "#f4f1ea"
+    accent: str = "#ff5a36"
+
+
+class MotionScene(BaseModel):
+    """One scene. `values` and `labels` feed charts, counters and step diagrams."""
+
+    renderer: Renderer
+    kind: str
+    title: str = ""
+    subtitle: str = ""
+    values: list[float] = Field(default_factory=list)
+    labels: list[str] = Field(default_factory=list)
+    duration_sec: float = 4.0
+    width: int = 1080
+    height: int = 1920
+    fps: int = 30
+    palette: MotionPalette = Field(default_factory=MotionPalette)
+
+    def kinds(self) -> tuple[str, ...]:
+        return THREE_KINDS if self.renderer == "three" else MANIM_KINDS

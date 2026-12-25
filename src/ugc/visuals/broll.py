@@ -42,6 +42,25 @@ def fill_broll(script: DirectedScript, out_dir: str | Path, *, policy: dict | No
             continue
         subject = beat.visual_proof or beat.broll or beat.on_screen or beat.vo
         prompt = f"Vertical video b-roll for: {subject}"
+        if beat.visual == "motion" and beat.motion is not None:   # drawn in code, free and local
+            from ..motion import render_motion
+
+            scene = beat.motion.model_copy(update={"width": 1280, "height": 720,
+                                                   "duration_sec": max(beat.motion.duration_sec,
+                                                                       beat.est_duration())})
+            try:
+                path = render_motion(scene, out / f"broll_{i + 1:02d}.mp4")
+                beat.broll = str(Path(path).resolve())
+                res.made.append((i + 1, str(path), f"motion:{scene.renderer}"))
+                continue
+            except Exception as exc:  # noqa: BLE001  renderer missing here: fall back to the free card
+                res.skipped.append(f"beat {i + 1}: {scene.renderer} scene failed ({str(exc)[:120]}), "
+                                   "used a card")
+                path, used = generate_image(prompt, out / f"broll_{i + 1:02d}.png", provider="local",
+                                            title=beat.motion.title or subject, cfg=cfg)
+                beat.broll = str(Path(path).resolve())
+                res.made.append((i + 1, str(path), used))
+                continue
         if beat.visual == "slide":                     # facts and numbers: a free designed card
             path, used = generate_image(prompt, out / f"broll_{i + 1:02d}.png", provider="local",
                                         title=beat.visual_proof or beat.on_screen or subject, cfg=cfg)

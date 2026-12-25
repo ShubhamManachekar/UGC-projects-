@@ -20,7 +20,7 @@ project.
 direction/ ─▶ studio/ (Opus director, Sonnet workers, inspectors)
      │              │
      ▼              ▼
-visuals/ ──────▶ editor/ ─▶ out/<name>/final.mp4 + openfilm/ + caption files
+visuals/ (+ motion/) ─▶ editor/ ─▶ out/<name>/final.mp4 + openfilm/ + caption files
                      │
                  quality/  (rules every agent reads; checks code can measure)
 ```
@@ -44,6 +44,7 @@ visuals/ ──────▶ editor/ ─▶ out/<name>/final.mp4 + openfilm/ +
 | `direction/` | Directed-script models, reference-reel breakdown, writer, reviewer, script gate (`validate.py`), AI-tell check (`humanize.py`). |
 | `studio/` | The crew: Claude client (`llm.py`), role prompts (`roles.py`), frame and audio inspectors (`inspect.py`), the director loop (`crew.py`). |
 | `visuals/` | Pictures and clips for an edit: free local cards, or Gemini and OpenAI when configured. |
+| `motion/` | Scenes drawn in code: `three.py` + `js/three_scene.mjs` (Three.js 3D, no browser), `manim_scenes.py` (numbers, charts, step diagrams). A beat with `visual: motion` gets one in b-roll. |
 | `editor/` | Local editing: `media.py` (ffmpeg and ffprobe helpers), `timeline.py`, `captions.py`, `render.py`, `sfx.py`, `beats.py`, `lyric_video.py`, `openfilm_export.py`, `package.py` (post files). `edit()` in `__init__.py` ties them together. |
 | `quality/` | `rules.py` holds the rule list and the text given to agents and docs; `checks.py` measures the measured rules. `docs/quality-rules.md` is generated from it. |
 
